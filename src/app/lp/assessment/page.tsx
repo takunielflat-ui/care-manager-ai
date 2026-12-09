@@ -104,10 +104,17 @@ export default function AssessmentLandingPage() {
               </li>
             ))}
           </ol>
-          {/* デモ動画ができたら、この枠を置き換える */}
-          <div className="flex aspect-video items-center justify-center rounded-lg border border-dashed border-zinc-300 text-sm text-zinc-500 dark:border-zinc-700">
-            デモ動画は準備中です
-          </div>
+          {/* デモ動画（public/lp/ に置く。/lp 配下はログインなしで見られる） */}
+          <video
+            src="/lp/assessment-demo.mp4"
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-label="アセスメントの項目を選ぶと文章ができ、コピーするまでの操作の様子"
+            className="mx-auto w-full max-w-xs rounded-lg border border-zinc-200 dark:border-zinc-800"
+          />
         </section>
 
         <section className="flex flex-col gap-3">
