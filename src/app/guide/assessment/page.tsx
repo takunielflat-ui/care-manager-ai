@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 
 import { EMAIL_HEADER } from "@/lib/access";
+import { CONTACT_EMAIL } from "@/lib/sales";
 import AppHeader from "../../_components/app-header";
 
 export const metadata: Metadata = {
@@ -35,7 +36,7 @@ export default async function AssessmentGuidePage() {
         >
           詳しい内容とご購入はこちら
         </Link>
-        <p>ご質問は Threads からお問い合わせください。</p>
+        <p className="break-all">ご質問は、メール（{CONTACT_EMAIL}）でお問い合わせください。</p>
         <p className="rounded-lg border border-zinc-200 bg-white px-4 py-3 text-[15px] dark:border-zinc-800 dark:bg-zinc-950">
           ご購入済みの方：登録が済むと、このページを開き直したときにアセスメントが使えるようになります。購入時のメールアドレスと、上に表示されているアドレスが同じかご確認ください。
         </p>

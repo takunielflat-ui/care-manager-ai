@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { CONTACT_EMAIL } from "@/lib/sales";
 import AppHeader from "../../_components/app-header";
 
 export const metadata: Metadata = {
@@ -83,7 +84,7 @@ export default function AssessmentHelpPage() {
           </StepCard>
 
           <StepCard step={5} title="保存・続きの編集・削除">
-            <li>「💾 保存」を押すと一覧に残ります。一覧から開くと、続きを直せます。</li>
+            <li>「💾 保存」を押すと一覧に残ります。一覧から開くと、続きを直せます。直して保存すると、前の内容に上書きされます。</li>
             <li>
               <B>保存しないで画面を離れると、入力した内容は消えます。</B>
             </li>
@@ -92,7 +93,7 @@ export default function AssessmentHelpPage() {
 
           <StepCard step={6} title="困ったとき">
             <li>「コピーできませんでした」と出たら、文章を長押しして選び、コピーしてください。</li>
-            <li>お問い合わせは Threads からお願いします。</li>
+            <li className="break-all">お問い合わせは、メール（{CONTACT_EMAIL}）でお願いします。</li>
           </StepCard>
         </ol>
       </main>
