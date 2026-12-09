@@ -41,12 +41,10 @@ const REASONS = [
 const PRICE_NOTES = [
   "一度の購入で、ずっと使えます（サービス提供期間中）",
   "選択肢の追加や制度改正への対応も、追加料金なし",
-  "先行価格で購入された方は、今後価格が上がっても追加料金はかかりません",
 ];
 
 const FAQS = [
   { q: "月額料金はかかりますか？", a: "かかりません。買い切りです。" },
-  { q: "先行価格はいつまでですか？", a: "2026年12月31日までのご購入が対象です。2027年1月1日から3,980円になります。" },
   { q: "どの介護ソフトで使えますか？", a: "文章をコピーして貼り付けるので、介護ソフトの種類を問いません。" },
   { q: "パソコンだけでも使えますか？", a: "使えます。スマホとパソコンのどちらでも、同じアカウントで使えます。" },
   { q: "購入後、すぐに使えますか？", a: "決済完了から24時間以内に使えるようにします。購入時のメールアドレスで、一度ログインしてお待ちください。" },
@@ -141,8 +139,7 @@ export default function AssessmentLandingPage() {
         <section className="flex flex-col gap-3">
           <h2 className={HEADING}>料金</h2>
           <div className="flex flex-col gap-3 rounded-lg border-2 border-teal-700 bg-white px-4 py-4 dark:border-teal-500 dark:bg-zinc-950">
-            <p className="text-xl font-bold text-zinc-900 dark:text-zinc-100">公開記念の先行価格 1,980円（税込・買い切り）</p>
-            <p>2026年12月31日までのご購入が対象です。2027年1月1日からは3,980円（税込）になります。</p>
+            <p className="text-xl font-bold text-zinc-900 dark:text-zinc-100">1,980円（税込・買い切り）</p>
             <ul className="flex list-disc flex-col gap-1.5 pl-5">
               {PRICE_NOTES.map((text) => (
                 <li key={text}>{text}</li>
