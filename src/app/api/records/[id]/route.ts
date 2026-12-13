@@ -1,4 +1,5 @@
 import { requireFeature } from "@/lib/api-auth";
+import { logError } from "@/lib/log";
 
 const VALID_STATUSES = ["pending", "copied"] as const;
 type RecordStatus = (typeof VALID_STATUSES)[number];
@@ -54,7 +55,7 @@ export async function PATCH(
     .is("deleted_at", null);
 
   if (error) {
-    console.error("Failed to update visit_records:", error);
+    logError("Failed to update visit_records", error, { recordId: id });
     return Response.json({ error: "記録の更新に失敗しました。" }, { status: 500 });
   }
 
@@ -71,15 +72,12 @@ export async function DELETE(
   if (auth instanceof Response) return auth;
   const { supabase } = auth;
 
-  // 開示請求・運営指導の対象になりうる記録のため、物理削除ではなく論理削除にする。
-  const { error } = await supabase
-    .from("visit_records")
-    .update({ deleted_at: new Date().toISOString() })
-    .eq("id", id)
-    .is("deleted_at", null);
+  // 削除はその場で完全に消す（論理削除にしない）。正式な記録は介護ソフト側に残る。
+  // RLS（delete own records）により、自分の記録しか消えない。
+  const { error } = await supabase.from("visit_records").delete().eq("id", id);
 
   if (error) {
-    console.error("Failed to delete visit_records:", error);
+    logError("Failed to delete visit_records", error, { recordId: id });
     return Response.json({ error: "記録の削除に失敗しました。" }, { status: 500 });
   }
 

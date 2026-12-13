@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { createClient } from "@/lib/supabase/server";
 import AppHeader from "../_components/app-header";
+import { logError } from "@/lib/log";
 
 export const metadata: Metadata = {
   title: "アセスメント一覧 | Care Manager AI",
@@ -27,7 +28,7 @@ export default async function AssessmentListPage() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    console.error("Failed to fetch assessments:", error);
+    logError("Failed to fetch assessments", error);
   }
   const rows = data ?? [];
 

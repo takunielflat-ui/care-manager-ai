@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { logError } from "@/lib/log";
 
 export async function GET(
   request: Request,
@@ -46,7 +47,7 @@ export async function DELETE(
   const { error } = await supabase.from("tanni_plans").delete().eq("id", id);
 
   if (error) {
-    console.error("Failed to delete tanni_plans:", error);
+    logError("Failed to delete tanni_plans", error);
     return Response.json({ error: "プランの削除に失敗しました。" }, { status: 500 });
   }
 
@@ -94,7 +95,7 @@ export async function PATCH(
     .maybeSingle();
 
   if (error) {
-    console.error("Failed to update tanni_plans:", error);
+    logError("Failed to update tanni_plans", error);
     return Response.json({ error: "上書き保存に失敗しました。" }, { status: 500 });
   }
   if (!data) {

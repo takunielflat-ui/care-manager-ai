@@ -380,3 +380,9 @@ create policy "update own tanni_plans"
   on public.tanni_plans for update
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- care-manager-ai: 経過記録（visit_records）の保存期間（2026-12 追加）
+-- 上の「論理削除（deleted_at）」は使わなくなった。一覧からの削除は、その場で完全に消す（delete own records ポリシー）。
+-- 作成から30日での自動消去は、次の2つのファイルで行う。
+--   ① supabase/visit-records-retention.sql       … 設定（開始日）と消去の関数。実行しても何も消えない
+--   ② supabase/visit-records-retention-start.sql … 毎日 3:00 の自動消去を登録する。★Takuma の承認後に実行

@@ -1,6 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 import AppHeader from "../_components/app-header";
 import RecordsList, { type VisitRecord } from "./_components/records-list";
+import { logError } from "@/lib/log";
+import { PURGE_START_KEY } from "@/lib/retention";
 
 export const dynamic = "force-dynamic";
 
@@ -19,10 +21,22 @@ export default async function RecordsPage({
     .order("created_at", { ascending: false });
 
   if (error) {
-    console.error("Failed to fetch visit_records:", error);
+    logError("Failed to fetch visit_records", error);
   }
 
   const records = (data ?? []) as VisitRecord[];
+
+  // 自動消去を始める日（supabase/visit-records-retention.sql の app_settings）。
+  // 読めなければ null にして、一覧に「あと◯日」を出さない（消去自体はデータベース側で動く）。
+  const { data: purgeSetting, error: purgeSettingError } = await supabase
+    .from("app_settings")
+    .select("value")
+    .eq("key", PURGE_START_KEY)
+    .maybeSingle();
+  if (purgeSettingError) {
+    logError("Failed to fetch app_settings", purgeSettingError);
+  }
+  const purgeStart = typeof purgeSetting?.value === "string" ? purgeSetting.value : null;
 
   return (
     <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-black">
@@ -36,6 +50,7 @@ export default async function RecordsPage({
           initialRecords={records}
           initialClient={client ?? "all"}
           initialMonth={month ?? "all"}
+          purgeStart={purgeStart}
         />
       </main>
     </div>

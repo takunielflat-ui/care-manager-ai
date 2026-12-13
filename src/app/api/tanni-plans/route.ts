@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { logError } from "@/lib/log";
 
 const MAX_TITLE_LENGTH = 100;
 
@@ -22,7 +23,7 @@ export async function GET() {
     .order("updated_at", { ascending: false });
 
   if (error) {
-    console.error("Failed to fetch tanni_plans:", error);
+    logError("Failed to fetch tanni_plans", error);
     return Response.json({ error: "保存済みプランの取得に失敗しました。" }, { status: 500 });
   }
 
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    console.error("Failed to insert tanni_plans:", error);
+    logError("Failed to insert tanni_plans", error);
     return Response.json({ error: "プランの保存に失敗しました。" }, { status: 500 });
   }
 

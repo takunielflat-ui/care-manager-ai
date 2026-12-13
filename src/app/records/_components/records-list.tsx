@@ -3,6 +3,8 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { purgeLabel } from "@/lib/retention";
+
 export type VisitRecord = {
   id: string;
   visit_date: string;
@@ -22,9 +24,6 @@ const FILTERS: { value: Filter; label: string }[] = [
 ];
 
 const ALL_VALUE = "all";
-
-// 削除後、この時間だけ「元に戻す」を表示する
-const UNDO_TIMEOUT_MS = 6000;
 
 const SELECT_CLASS =
   "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-50";
@@ -61,10 +60,13 @@ export default function RecordsList({
   initialRecords,
   initialClient,
   initialMonth,
+  purgeStart,
 }: {
   initialRecords: VisitRecord[];
   initialClient: string;
   initialMonth: string;
+  /** 自動消去を始める日時（app_settings）。読めなかったときは null で、日数を出さない */
+  purgeStart: string | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -88,9 +90,6 @@ export default function RecordsList({
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
-  const [undoState, setUndoState] = useState<{ ids: string[]; records: VisitRecord[] } | null>(
-    null,
-  );
 
   // 絞り込み(利用者・年月)の選択状態をURLクエリへ反映する。リロード・ブラウザバックでも保たれる。
   useEffect(() => {
@@ -104,13 +103,6 @@ export default function RecordsList({
     const timer = setTimeout(() => setCopiedId(null), 2000);
     return () => clearTimeout(timer);
   }, [copiedId]);
-
-  // 「元に戻す」は一定時間で消す
-  useEffect(() => {
-    if (undoState === null) return;
-    const timer = setTimeout(() => setUndoState(null), UNDO_TIMEOUT_MS);
-    return () => clearTimeout(timer);
-  }, [undoState]);
 
   const clientOptions = useMemo(() => {
     const names = new Set(records.map((record) => record.display_name));
@@ -222,7 +214,7 @@ export default function RecordsList({
 
   async function handleDelete(record: VisitRecord) {
     if (pendingDeleteId) return;
-    if (!window.confirm(`「${record.display_name}」の記録を削除します。よろしいですか？`)) return;
+    if (!window.confirm(`「${record.display_name}」の記録を削除します。削除すると元に戻せません。よろしいですか？`)) return;
 
     setPendingDeleteId(record.id);
     setErrorMessage("");
@@ -249,7 +241,7 @@ export default function RecordsList({
     if (isBulkDeleting || selectedIds.size === 0) return;
     const ids = Array.from(selectedIds);
 
-    if (!window.confirm(`選択した${ids.length}件を削除します。よろしいですか？`)) return;
+    if (!window.confirm(`選択した${ids.length}件を削除します。削除すると元に戻せません。よろしいですか？`)) return;
 
     setIsBulkDeleting(true);
     setErrorMessage("");
@@ -269,44 +261,14 @@ export default function RecordsList({
       }
 
       const deletedIds = new Set(data.ids);
-      const deletedRecords = records.filter((record) => deletedIds.has(record.id));
 
       setRecords((current) => current.filter((record) => !deletedIds.has(record.id)));
       setSelectedIds(new Set());
       setSelectionMode(false);
-      setUndoState({ ids: data.ids, records: deletedRecords });
     } catch {
       setErrorMessage("通信に失敗しました。もう一度お試しください。");
     } finally {
       setIsBulkDeleting(false);
-    }
-  }
-
-  async function handleUndo() {
-    if (undoState === null) return;
-    const { ids, records: restoredRecords } = undoState;
-
-    setUndoState(null);
-    setErrorMessage("");
-
-    try {
-      const response = await fetch("/api/records/bulk-restore", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ids }),
-      });
-
-      if (!response.ok) {
-        const data: { error?: string } = await response.json().catch(() => ({}));
-        setErrorMessage(data.error ?? "記録の復元に失敗しました。");
-        return;
-      }
-
-      setRecords((current) =>
-        [...current, ...restoredRecords].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)),
-      );
-    } catch {
-      setErrorMessage("通信に失敗しました。もう一度お試しください。");
     }
   }
 
@@ -353,6 +315,10 @@ export default function RecordsList({
 
   return (
     <div className="flex flex-col gap-4">
+      <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
+        経過記録は作成から30日で自動的に消えます。介護ソフトへの貼り付けはお早めに。
+      </p>
+
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="flex flex-1 flex-col gap-1.5">
           <label htmlFor="client-filter" className="text-xs font-medium text-zinc-500 dark:text-zinc-400">
@@ -460,22 +426,6 @@ export default function RecordsList({
         </div>
       )}
 
-      {undoState !== null && (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-zinc-900 px-4 py-3 text-sm text-white shadow-lg dark:border-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
-        >
-          <span>{undoState.ids.length}件を削除しました</span>
-          <button
-            type="button"
-            onClick={handleUndo}
-            className="shrink-0 font-medium underline-offset-2 hover:underline"
-          >
-            元に戻す
-          </button>
-        </div>
-      )}
-
       {errorMessage !== "" && (
         <p
           role="alert"
@@ -528,6 +478,11 @@ export default function RecordsList({
                     <p className="mt-0.5 text-sm text-zinc-500 dark:text-zinc-400">
                       {formatVisitDate(record.visit_date)}
                     </p>
+                    {purgeLabel(record.created_at, purgeStart) !== "" && (
+                      <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">
+                        {purgeLabel(record.created_at, purgeStart)}
+                      </p>
+                    )}
                   </button>
                   <span
                     className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${

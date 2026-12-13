@@ -19,6 +19,7 @@ import {
 } from "@/lib/anonymize";
 import type { GenerationMode } from "@/lib/generationMode";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { logError } from "@/lib/log";
 
 const client = new Anthropic();
 
@@ -54,7 +55,7 @@ async function checkAndRecordGenerationLimit(
     .gte("created_at", startOfTodayInJapan());
 
   if (countError) {
-    console.error("Failed to count generation_log:", countError);
+    logError("Failed to count generation_log", countError);
     // 集計に失敗しても生成自体は止めない（上限管理より機能提供を優先）
   } else if ((count ?? 0) >= DAILY_GENERATION_LIMIT) {
     return Response.json(
@@ -67,7 +68,7 @@ async function checkAndRecordGenerationLimit(
 
   const { error: insertError } = await supabase.from("generation_log").insert({ user_id: userId });
   if (insertError) {
-    console.error("Failed to insert generation_log:", insertError);
+    logError("Failed to insert generation_log", insertError);
   }
 
   return null;
@@ -104,10 +105,10 @@ function toUserMessage(error: unknown) {
     return "AIサービスに接続できませんでした。通信環境をご確認ください。";
   }
   if (error instanceof Anthropic.APIError) {
-    console.error("Anthropic API error:", error.status, error.message);
+    logError("Anthropic API error", error);
     return "AIの処理中にエラーが発生しました。もう一度お試しください。";
   }
-  console.error("Unexpected error in /api/generate:", error);
+  logError("Unexpected error in /api/generate", error);
   return "予期しないエラーが発生しました。";
 }
 
@@ -152,7 +153,7 @@ export async function POST(request: Request) {
     .select("category, name");
 
   if (knownNamesError) {
-    console.error("Failed to fetch known_names:", knownNamesError);
+    logError("Failed to fetch known_names", knownNamesError);
   }
 
   const knownNames: KnownNames = knownNameRows

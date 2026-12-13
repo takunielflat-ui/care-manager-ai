@@ -1,5 +1,6 @@
 import { requireFeature } from "@/lib/api-auth";
 import type { Category } from "@/lib/anonymize";
+import { logError } from "@/lib/log";
 
 const VALID_CATEGORIES = ["person", "hospital", "facility", "place"] as const;
 
@@ -18,7 +19,7 @@ export async function GET() {
     .order("created_at", { ascending: false });
 
   if (error) {
-    console.error("Failed to fetch known_names:", error);
+    logError("Failed to fetch known_names", error);
     return Response.json({ error: "辞書の取得に失敗しました。" }, { status: 500 });
   }
 
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
     if (error.code === "23505") {
       return Response.json({ error: "すでに登録されています。" }, { status: 409 });
     }
-    console.error("Failed to insert known_names:", error);
+    logError("Failed to insert known_names", error);
     return Response.json({ error: "辞書への追加に失敗しました。" }, { status: 500 });
   }
 

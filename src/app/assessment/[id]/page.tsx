@@ -6,6 +6,7 @@ import type { Notes, Selections } from "@/lib/assessment/templates";
 import { createClient } from "@/lib/supabase/server";
 import AppHeader from "../../_components/app-header";
 import AssessmentForm from "../_components/assessment-form";
+import { logError } from "@/lib/log";
 
 export const metadata: Metadata = {
   title: "アセスメント | Care Manager AI",
@@ -30,7 +31,7 @@ export default async function AssessmentEditPage({ params }: { params: Promise<{
     .maybeSingle();
 
   if (error) {
-    console.error("Failed to fetch assessments:", error);
+    logError("Failed to fetch assessments", error);
   }
   if (!data) notFound();
 

@@ -1,4 +1,5 @@
 import { requireFeature } from "@/lib/api-auth";
+import { logError } from "@/lib/log";
 
 const MAX_IDS = 200;
 
@@ -30,16 +31,16 @@ export async function POST(request: Request) {
     );
   }
 
-  // 開示請求・運営指導の対象になりうる記録のため、物理削除ではなく論理削除にする。
+  // 削除はその場で完全に消す（論理削除にしない）。元に戻すことはできない。
+  // RLS（delete own records）により、他の人の記録のIDが混ざっていても消えない。
   const { data, error } = await supabase
     .from("visit_records")
-    .update({ deleted_at: new Date().toISOString() })
+    .delete()
     .in("id", body.ids)
-    .is("deleted_at", null)
     .select("id");
 
   if (error) {
-    console.error("Failed to bulk-delete visit_records:", error);
+    logError("Failed to bulk-delete visit_records", error);
     return Response.json({ error: "記録の削除に失敗しました。" }, { status: 500 });
   }
 

@@ -1,4 +1,5 @@
 import { requireFeature } from "@/lib/api-auth";
+import { logError } from "@/lib/log";
 
 const MAX_CANNED_PHRASES = 20;
 const MAX_BODY_LENGTH = 500;
@@ -19,7 +20,7 @@ export async function GET() {
     .order("created_at", { ascending: true });
 
   if (error) {
-    console.error("Failed to fetch canned_phrases:", error);
+    logError("Failed to fetch canned_phrases", error);
     return Response.json({ error: "定型文の取得に失敗しました。" }, { status: 500 });
   }
 
@@ -56,7 +57,7 @@ export async function POST(request: Request) {
     .select("id", { count: "exact", head: true });
 
   if (countError) {
-    console.error("Failed to count canned_phrases:", countError);
+    logError("Failed to count canned_phrases", countError);
     return Response.json({ error: "定型文の登録に失敗しました。" }, { status: 500 });
   }
   if ((count ?? 0) >= MAX_CANNED_PHRASES) {
@@ -73,7 +74,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    console.error("Failed to insert canned_phrases:", error);
+    logError("Failed to insert canned_phrases", error);
     return Response.json({ error: "定型文の登録に失敗しました。" }, { status: 500 });
   }
 

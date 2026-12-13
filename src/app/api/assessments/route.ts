@@ -1,5 +1,6 @@
 import { parseAssessmentPayload } from "@/lib/assessment/payload";
 import { requireFeature } from "@/lib/api-auth";
+import { logError } from "@/lib/log";
 
 /** アセスメントを新しく保存する。AI は使わない */
 export async function POST(request: Request) {
@@ -20,7 +21,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    console.error("Failed to insert assessments:", error);
+    logError("Failed to insert assessments", error);
     return Response.json({ error: "アセスメントの保存に失敗しました。" }, { status: 500 });
   }
 
