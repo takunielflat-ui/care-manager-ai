@@ -44,3 +44,6 @@ next-env.d.ts
 # screenshots (Playwright output and saved login state)
 /screenshots/out/
 /screenshots/.auth/
+
+# supabase cli
+supabase/.temp/
