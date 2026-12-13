@@ -13,17 +13,28 @@ import type { PlanInterval } from "./plans";
  *  どれかが未設定なら、申し込みボタンは「準備中」になる（本番に先に出しても売り出されない）。
  * ===================================================================== */
 
+/**
+ * 本番のキー（sk_live_）は、本番環境（VERCEL_ENV=production）でしか使わない。
+ * 確認用（Preview）や手元で本番のキーが入っていたら、キーがないものとして扱う（実際の課金を防ぐ）。
+ */
+export function usableSecretKey(
+  key: string | undefined = process.env.STRIPE_SECRET_KEY,
+  vercelEnv: string | undefined = process.env.VERCEL_ENV,
+): string | null {
+  if (!key) return null;
+  if (key.startsWith("sk_live_") && vercelEnv !== "production") return null;
+  return key;
+}
+
 export function billingEnabled(): boolean {
-  return Boolean(
-    process.env.STRIPE_SECRET_KEY && process.env.STRIPE_PRICE_MONTHLY && process.env.STRIPE_PRICE_YEARLY,
-  );
+  return Boolean(usableSecretKey() && process.env.STRIPE_PRICE_MONTHLY && process.env.STRIPE_PRICE_YEARLY);
 }
 
 let client: Stripe | null = null;
 
 export function getStripe(): Stripe {
-  const key = process.env.STRIPE_SECRET_KEY;
-  if (!key) throw new Error("STRIPE_SECRET_KEY is not set");
+  const key = usableSecretKey();
+  if (!key) throw new Error("STRIPE_SECRET_KEY is not set (or is a live key outside production)");
   client ??= new Stripe(key);
   return client;
 }
