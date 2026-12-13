@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import AppHeader from "../_components/app-header";
 import KnownNamesManager from "./_components/known-names-manager";
 import CannedPhrasesManager from "./_components/canned-phrases-manager";
+import { logError } from "@/lib/log";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +22,10 @@ export default async function SettingsPage() {
     ]);
 
   if (error) {
-    console.error("Failed to fetch known_names:", error);
+    logError("Failed to fetch known_names", error);
   }
   if (cannedPhrasesError) {
-    console.error("Failed to fetch canned_phrases:", cannedPhrasesError);
+    logError("Failed to fetch canned_phrases", cannedPhrasesError);
   }
 
   return (

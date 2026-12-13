@@ -1,4 +1,5 @@
 import { requireFeature } from "@/lib/api-auth";
+import { logError } from "@/lib/log";
 
 export async function DELETE(
   request: Request,
@@ -13,7 +14,7 @@ export async function DELETE(
   const { error } = await supabase.from("known_names").delete().eq("id", id);
 
   if (error) {
-    console.error("Failed to delete known_names:", error);
+    logError("Failed to delete known_names", error);
     return Response.json({ error: "辞書からの削除に失敗しました。" }, { status: 500 });
   }
 

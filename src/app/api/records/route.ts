@@ -1,4 +1,5 @@
 import { requireFeature } from "@/lib/api-auth";
+import { logError } from "@/lib/log";
 
 type CreateRecordPayload = {
   visitDate?: string;
@@ -47,7 +48,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    console.error("Failed to insert visit_records:", error);
+    logError("Failed to insert visit_records", error);
     return Response.json({ error: "記録の保存に失敗しました。" }, { status: 500 });
   }
 

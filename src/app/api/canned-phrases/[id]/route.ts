@@ -1,4 +1,5 @@
 import { requireFeature } from "@/lib/api-auth";
+import { logError } from "@/lib/log";
 
 const MAX_BODY_LENGTH = 500;
 
@@ -58,7 +59,7 @@ export async function PATCH(
     .single();
 
   if (error) {
-    console.error("Failed to update canned_phrases:", error);
+    logError("Failed to update canned_phrases", error);
     return Response.json({ error: "定型文の更新に失敗しました。" }, { status: 500 });
   }
 
@@ -78,7 +79,7 @@ export async function DELETE(
   const { error } = await supabase.from("canned_phrases").delete().eq("id", id);
 
   if (error) {
-    console.error("Failed to delete canned_phrases:", error);
+    logError("Failed to delete canned_phrases", error);
     return Response.json({ error: "定型文の削除に失敗しました。" }, { status: 500 });
   }
 

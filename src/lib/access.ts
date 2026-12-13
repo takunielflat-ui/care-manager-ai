@@ -12,6 +12,7 @@
  *    API はこのヘッダーを読まない（外から偽のヘッダーを送られても権限は増えない）。
  * ===================================================================== */
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { logError } from "./log.ts";
 
 export const FEATURES = ["assessment", "fifth_sheet"] as const;
 export type Feature = (typeof FEATURES)[number];
@@ -68,7 +69,7 @@ export async function getFeatures(
     .eq("user_id", user.id);
 
   if (error) {
-    console.error("Failed to check user_entitlements:", error);
+    logError("Failed to check user_entitlements", error);
     return new Set();
   }
   return activeFeatures(data as EntitlementRow[], now);

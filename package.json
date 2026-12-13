@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test src/lib/kaigo/master.test.ts src/lib/anonymize.test.ts src/lib/assessment/build.test.ts src/lib/assessment/selection.test.ts src/lib/assessment/payload.test.ts src/lib/access.test.ts",
+    "test": "node --test src/lib/kaigo/master.test.ts src/lib/anonymize.test.ts src/lib/assessment/build.test.ts src/lib/assessment/selection.test.ts src/lib/assessment/payload.test.ts src/lib/access.test.ts src/lib/log.test.ts src/lib/retention.test.ts",
     "screenshots": "node scripts/screenshots/capture.mjs",
     "screenshots:login": "node scripts/screenshots/capture.mjs --login"
   },
@@ -20,6 +20,7 @@
     "react-dom": "19.2.4"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/react": "^19",

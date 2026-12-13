@@ -6,6 +6,7 @@ import { todayInJapan } from "@/lib/date";
 import { createClient } from "@/lib/supabase/server";
 import AppHeader from "./_components/app-header";
 import VisitRecordForm from "./_components/visit-record-form";
+import { logError } from "@/lib/log";
 
 // 訪問日の初期値にリクエスト時点の日付を使うため、ビルド時のプリレンダリングを避ける。
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export default async function Home() {
     .order("created_at", { ascending: true });
 
   if (cannedPhrasesError) {
-    console.error("Failed to fetch canned_phrases:", cannedPhrasesError);
+    logError("Failed to fetch canned_phrases", cannedPhrasesError);
   }
 
   return (

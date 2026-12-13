@@ -1,6 +1,7 @@
 import { parseAssessmentPayload } from "@/lib/assessment/payload";
 import { requireFeature } from "@/lib/api-auth";
 import { isUuid } from "../_lib";
+import { logError } from "@/lib/log";
 
 const NOT_FOUND = () =>
   Response.json({ error: "アセスメントが見つかりません。" }, { status: 404 });
@@ -32,7 +33,7 @@ export async function PATCH(
     .select("id");
 
   if (error) {
-    console.error("Failed to update assessments:", error);
+    logError("Failed to update assessments", error);
     return Response.json({ error: "アセスメントの保存に失敗しました。" }, { status: 500 });
   }
   if (!data || data.length === 0) return NOT_FOUND();
@@ -60,7 +61,7 @@ export async function DELETE(
     .select("id");
 
   if (error) {
-    console.error("Failed to delete assessments:", error);
+    logError("Failed to delete assessments", error);
     return Response.json({ error: "アセスメントの削除に失敗しました。" }, { status: 500 });
   }
   if (!data || data.length === 0) return NOT_FOUND();
