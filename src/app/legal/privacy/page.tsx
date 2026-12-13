@@ -6,6 +6,29 @@ export const metadata: Metadata = {
   title: "プライバシーポリシー | ケアマネAI",
 };
 
+/** 個人情報保護委員会Q&A（Q10-25）に沿った「外的環境の把握」。2026年12月に各社の公表内容と設定で確認 */
+const FOREIGN_ENVIRONMENT = [
+  { name: "Supabase", company: "アメリカ合衆国", server: "日本（東京）" },
+  {
+    name: "Vercel",
+    company: "アメリカ合衆国",
+    server:
+      "処理は日本（東京）。アクセスの記録の保存先は同社が国を公表していないため特定できません（アメリカ合衆国の可能性があります）",
+  },
+  { name: "Resend", company: "アメリカ合衆国", server: "送信は日本（東京）。送信の記録はアメリカ合衆国" },
+  {
+    name: "Stripe",
+    company: "アメリカ合衆国（日本での契約先は日本法人）",
+    server: "同社の方針により、アメリカ合衆国・インド等に移転されることがあります",
+  },
+  {
+    name: "Anthropic",
+    company: "アメリカ合衆国",
+    server:
+      "保存はアメリカ合衆国。AIの処理を行う国は、同社が状況に応じて選ぶため特定できません（アメリカ合衆国等）",
+  },
+];
+
 const SERVICES = [
   { name: "Supabase", use: "ログイン、データの保存" },
   { name: "Vercel", use: "サイトの配信" },
@@ -64,7 +87,7 @@ export default function PrivacyPage() {
         <li>
           書きかけのメモは、保存するかログアウトするまで、ご利用の端末のブラウザ内に残ります。共用の端末ではご注意ください
         </li>
-        <li>名前の辞書に登録した言葉は、利用者が削除するまで保存されます</li>
+        <li>名前の辞書・定型文・単位数の計算で保存した内容は、利用者が削除するまで保存されます</li>
         <li>本サービスは、入力された文章の内容をログ（動作の記録）に残しません</li>
       </ul>
 
@@ -93,6 +116,28 @@ export default function PrivacyPage() {
       <h2>7. 安全管理</h2>
       <p>通信の暗号化、ログインした本人だけがデータを見られる設定など、必要な安全管理を行います。</p>
       <p>現在、データベースのバックアップは取っていません。削除したデータは復元できません。</p>
+      <h3 className="mt-4 font-bold">外的環境の把握</h3>
+      <p>
+        外国（アメリカ合衆国等）の事業者のサービスを利用しているため、個人情報保護委員会が公表している各国の制度に関する情報を確認したうえで、上記の安全管理措置を講じています。各サービスの事業者の所在国と、データを保存するサーバーの国・地域は次のとおりです。
+      </p>
+      <table className="mt-3 w-full border-collapse text-[15px]">
+        <thead>
+          <tr className="border-b border-zinc-300 text-left dark:border-zinc-700">
+            <th className="py-2 pr-3 font-bold">サービス</th>
+            <th className="py-2 pr-3 font-bold">事業者の所在国</th>
+            <th className="py-2 font-bold">データを保存するサーバーの国・地域</th>
+          </tr>
+        </thead>
+        <tbody>
+          {FOREIGN_ENVIRONMENT.map((row) => (
+            <tr key={row.name} className="border-b border-zinc-200 dark:border-zinc-800">
+              <td className="py-2 pr-3 align-top">{row.name}</td>
+              <td className="py-2 pr-3 align-top">{row.company}</td>
+              <td className="py-2 align-top">{row.server}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
 
       <h2>8. 開示・訂正・削除のご請求</h2>
       <p>ご本人の情報の開示、訂正、削除をご希望の場合は、下記の窓口までご連絡ください。</p>
