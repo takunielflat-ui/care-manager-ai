@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
+import { clearLocalDrafts } from "@/lib/drafts";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LogoutButton({ className = "text-sm" }: { className?: string }) {
@@ -13,8 +14,13 @@ export default function LogoutButton({ className = "text-sm" }: { className?: st
     if (isLoggingOut) return;
     setIsLoggingOut(true);
 
+    // 書きかけのメモ（利用者表示名を含む）を、ログアウトの成否にかかわらず先に消す
+    clearLocalDrafts();
+
     const supabase = createClient();
     await supabase.auth.signOut();
+    // ログアウト処理の間に、入力直後の自動保存（0.5秒後）が走っていても残らないようにもう一度消す
+    clearLocalDrafts();
 
     router.replace("/login");
     router.refresh();

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { VISIT_RECORD_DRAFT_KEY } from "@/lib/drafts";
 import type { GenerationMode } from "@/lib/generationMode";
 
 export type CannedPhrase = {
@@ -14,7 +15,7 @@ const FIELD_CLASS =
 
 const LABEL_CLASS = "text-sm font-medium text-zinc-700 dark:text-zinc-300";
 
-const DRAFT_KEY = "care-manager-ai:visit-record-draft";
+const DRAFT_KEY = VISIT_RECORD_DRAFT_KEY;
 
 /** 人名候補の確認ダイアログで本人が選んだ答え */
 type NameChoice = "mask" | "allow";
