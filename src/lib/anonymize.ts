@@ -4,6 +4,8 @@
  * 正規表現による決定的な置換のみで、NLPや完全自動化は行わない。
  */
 
+import { COMMON_SURNAMES } from "./surnames.ts";
+
 export type Category = "person" | "hospital" | "facility" | "place";
 
 export type KnownNames = Record<Category, string[]>;
@@ -53,7 +55,7 @@ const RULES: Rule[] = [
   // 「様子」「様式」「氏名」のように敬称ではない「様」「氏」は後ろの文字で除外する。
   {
     category: "person",
-    pattern: /([一-龥]{1,4}|[ァ-ヶー]{2,6})(様(?![々子式相態])|さん|氏(?!名)|ちゃん)/g,
+    pattern: /([一-龥々〆ヶ]{1,4}|[ァ-ヶー]{2,6})(様(?![々子式相態])|さん|氏(?!名)|ちゃん)/g,
     placeholderSuffix: "様",
     nextPrefix: letterForIndex,
   },
@@ -428,4 +430,141 @@ export function createStreamRestorer(restoreMap: RestoreMap) {
       return rest;
     },
   };
+}
+
+/* ---------------------------------------------------------------------
+ *  敬称なしの人名候補の検出（AIへ送る前に止めて、本人に確認してもらう）
+ *  anonymizeForAI() で置換した「後」の文章に対して使う。
+ *  置換済みの語（利用者名・敬称つきの名前・辞書の語）はラベルになっているので候補に出ない。
+ *  漏れを減らすための網であり、すべての名前を拾えるわけではない（カタカナ名・珍しい名字・
+ *  続柄の付かない下の名前だけ、などは拾えない）。
+ * ------------------------------------------------------------------- */
+
+const KANJI = /[一-龥々〆ヶ]/;
+const KANJI_RUN = "[一-龥々〆ヶ]";
+
+/** 名字のすぐ後に続いても「名字＋名前」ではなく、地名・社名などの一部と考えられる1文字目 */
+const NON_GIVEN_NAME_HEAD = new Set([
+  ..."橋駅線道通町店屋局署社校園館院堂急技工製産銀商病医薬市区村県郡寺宮城港空台丘谷坂池沢公学提方家側内外前後宅邸邦組会課部所署庁沿周付近辺在住方面",
+]);
+
+/** 名字のすぐ後に続く役割の語（「佐藤主治医」「田中先生」）。この場合は名字だけを候補にする */
+const ROLE_AFTER_SURNAME = [
+  "主治医", "担当医", "医師", "先生", "看護師", "担当者", "担当", "相談員", "管理者", "院長",
+  "所長", "施設長", "部長", "課長", "係長", "社長", "会長", "薬剤師", "理学療法士", "作業療法士",
+  "言語聴覚士", "介護士", "支援員", "職員", "民生委員",
+];
+
+/** この語の直後の「の◯◯」を名前の候補として見る（「長女の花子」「ヘルパーの佐藤」） */
+const RELATION_WORDS = [
+  "長男", "長女", "次男", "次女", "三男", "三女", "息子", "娘", "夫", "妻", "父", "母",
+  "兄", "弟", "姉", "妹", "孫", "祖父", "祖母", "叔父", "叔母", "伯父", "伯母", "甥", "姪", "嫁", "婿",
+  "義父", "義母", "義兄", "義姉", "義弟", "義妹", "友人", "知人", "隣人", "近所", "後見人", "保証人",
+  "主治医", "担当医", "医師", "先生", "看護師", "ナース", "ヘルパー", "サ責", "担当者", "担当",
+  "相談員", "ケアマネ", "ケアマネジャー", "職員", "管理者", "薬剤師", "理学療法士", "作業療法士",
+  "言語聴覚士", "民生委員", "PT", "OT", "ST", "Dr", "Ns",
+].sort((a, b) => b.length - a.length);
+
+/** 続柄・役割の「の」の後に来ても名前ではない、よくある語（前方一致で判定） */
+const NON_NAME_AFTER_RELATION = [
+  "自宅", "実家", "家族", "様子", "意見", "意向", "希望", "判断", "指示", "対応", "支援", "協力",
+  "負担", "都合", "予定", "仕事", "勤務", "職場", "体調", "病気", "入院", "退院", "来訪", "訪問",
+  "同席", "同行", "送迎", "介護", "介助", "説明", "報告", "連絡", "電話", "相談", "確認", "調整",
+  "変更", "交代", "不在", "留守", "名前", "携帯", "立場", "役割", "息子", "家族", "世話", "付添",
+  "付き", "手伝", "助言", "提案", "記録", "担当", "方針", "計画", "了承", "同意", "許可", "承諾",
+  "理解", "心配", "不安", "気持", "考", "言葉", "発言", "状況", "状態", "健康", "年齢", "年金",
+  "収入", "住所", "住居", "生活", "時間", "曜日", "毎日", "今後", "以前", "前回", "今回", "次回",
+  "自分", "本人", "長男", "長女", "次男", "次女", "夫婦", "妻子", "子供", "子ども", "所見", "診察",
+  "診断", "処方", "往診", "受診", "検査", "治療", "服薬", "薬", "車", "迎え", "見舞", "面会",
+  "サービス", "メール", "ライン", "ケア", "プラン", "ベッド", "トイレ", "スマホ", "タクシー",
+  "ヘルパー", "ケアマネ", "デイ", "ショート", "シフト", "サポート", "チェック", "コメント",
+]; 
+
+function isNonNameAfterRelation(word: string) {
+  return NON_NAME_AFTER_RELATION.some((stop) => word.startsWith(stop)) || NON_PERSON_WORDS.has(word);
+}
+
+/** 名字の一覧に一致する語（前後の文字で、別の単語の一部でないことを確かめる） */
+function findSurnameCandidates(text: string, add: (word: string) => void) {
+  for (let i = 0; i < text.length; i++) {
+    if (!KANJI.test(text[i])) continue;
+    if (i > 0 && KANJI.test(text[i - 1])) continue; // 漢字の並びの途中から始まる語は見ない
+    let runEnd = i;
+    while (runEnd < text.length && KANJI.test(text[runEnd])) runEnd++;
+    const run = text.slice(i, runEnd);
+
+    // 長い名字から先に試す（「佐々木」を「佐々」より先に）
+    for (const length of [4, 3, 2]) {
+      const surname = run.slice(0, length);
+      if (surname.length !== length || !COMMON_SURNAMES.has(surname)) continue;
+      const rest = run.slice(length);
+      if (rest === "") {
+        add(surname);
+      } else if (ROLE_AFTER_SURNAME.some((role) => rest.startsWith(role))) {
+        add(surname);
+      } else if (rest.length <= 2 && !NON_GIVEN_NAME_HEAD.has(rest[0])) {
+        add(run); // 「佐藤花子」のような名字＋名前
+      }
+      break;
+    }
+    i = runEnd - 1;
+  }
+}
+
+const RELATION_PATTERN = new RegExp(
+  `(?:${RELATION_WORDS.map(escapeRegExp).join("|")})の(${KANJI_RUN}+|[ァ-ヶー]+)`,
+  "g",
+);
+
+/** 続柄・役割のすぐ後の「の◯◯」（漢字2〜4文字・カタカナ2〜4文字） */
+function findRelationCandidates(text: string, add: (word: string) => void) {
+  for (const match of text.matchAll(RELATION_PATTERN)) {
+    const word = match[1];
+    if (word.length < 2 || word.length > 4) continue;
+    if (isNonNameAfterRelation(word)) continue;
+    add(word);
+  }
+}
+
+/**
+ * 匿名化した後の文章から、敬称なしで書かれた人名らしい語を探して返す（出てきた順・重複なし）。
+ * allow は本人が「名前ではない」と答えた語。これらは候補にしない。
+ * 戻り値は実名を含みうるので、ログには出さないこと（画面に返して本人に確認してもらうだけ）。
+ */
+export function findNameCandidates(text: string, allow: Iterable<string> = []) {
+  const allowed = new Set([...allow].map((word) => word.trim()));
+  const found: string[] = [];
+  const add = (word: string) => {
+    if (allowed.has(word) || NON_PERSON_WORDS.has(word) || found.includes(word)) return;
+    found.push(word);
+  };
+  findRelationCandidates(text, add);
+  findSurnameCandidates(text, add);
+  return found;
+}
+
+/** 本人が確認ダイアログで答えた内容。mask は「名前なので伏せる」、allow は「名前ではない」と答えた語。 */
+export type NameAnswers = { mask: string[]; allow: string[] };
+
+export const NO_NAME_ANSWERS: NameAnswers = { mask: [], allow: [] };
+
+/**
+ * 生成APIで使う入口。本人が「伏せる」と答えた語を今回だけ辞書（人名）に足して匿名化し、
+ * そのうえで、まだ答えをもらっていない人名候補（unconfirmed）を返す。
+ * unconfirmed が1つでも残っていれば、AIには送らずに本人に確認してもらうこと。
+ */
+export function anonymizeWithNameCheck(
+  input: { displayName: string; note: string },
+  knownNames: KnownNames = EMPTY_KNOWN_NAMES,
+  answers: NameAnswers = NO_NAME_ANSWERS,
+) {
+  const mask = answers.mask.map((word) => word.trim()).filter((word) => word !== "");
+  const withMask: KnownNames = {
+    ...knownNames,
+    // 長い語から先に置き換える（「佐藤花子」を「佐藤」より先に）
+    person: [...new Set([...knownNames.person, ...mask])].sort((a, b) => b.length - a.length),
+  };
+  const anonymized = anonymizeForAI(input, withMask);
+  const unconfirmed = findNameCandidates(anonymized.note, answers.allow);
+  return { ...anonymized, unconfirmed };
 }
