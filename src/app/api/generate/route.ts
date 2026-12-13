@@ -7,7 +7,7 @@ import {
 import { isUnlimitedEmail } from "@/lib/access";
 import { requireFeature } from "@/lib/api-auth";
 import {
-  anonymizeForAI,
+  anonymizeWithNameCheck,
   clearRestoreMap,
   containsOriginalTerm,
   createStreamRestorer,
@@ -15,6 +15,7 @@ import {
   hasUnrestoredPlaceholder,
   type Category,
   type KnownNames,
+  type NameAnswers,
 } from "@/lib/anonymize";
 import type { GenerationMode } from "@/lib/generationMode";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -77,7 +78,19 @@ type ClientPayload = {
   displayName?: string;
   note?: string;
   mode?: string;
+  /** 人名候補の確認ダイアログでの答え（「伏せる」「名前ではない」と答えた語） */
+  nameAnswers?: { mask?: unknown; allow?: unknown };
 };
+
+/** 確認ダイアログの答えを、文字列の配列として受け取る。おかしな値は捨てる。 */
+function parseWordList(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter((word): word is string => typeof word === "string")
+    .map((word) => word.trim())
+    .filter((word) => word !== "" && word.length <= 20)
+    .slice(0, 100);
+}
 
 /** 想定内の失敗を、利用者に見せる日本語メッセージへ変換する。 */
 function toUserMessage(error: unknown) {
@@ -133,11 +146,6 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!isUnlimitedEmail(user.email)) {
-    const limitError = await checkAndRecordGenerationLimit(supabase, user.id);
-    if (limitError) return limitError;
-  }
-
   // ユーザーごとの匿名化辞書（語尾のない固有名詞）を取得する。RLSにより自分の分だけ返る。
   const { data: knownNameRows, error: knownNamesError } = await supabase
     .from("known_names")
@@ -156,8 +164,35 @@ export async function POST(request: Request) {
 
   // AIには実名を渡さない。保存・表示用の displayName/note はここでは書き換えない。
   // restoreMap（ラベル→実名）はこのリクエストの間だけ使い、ストリーム終了時に破棄する。
-  const anonymized = anonymizeForAI({ displayName, note }, knownNames);
+  const nameAnswers: NameAnswers = {
+    mask: parseWordList(body.nameAnswers?.mask),
+    allow: parseWordList(body.nameAnswers?.allow),
+  };
+  const anonymized = anonymizeWithNameCheck({ displayName, note }, knownNames, nameAnswers);
   const { restoreMap } = anonymized;
+
+  // 敬称なしの名前らしい語が残っていれば、AIには送らずに本人へ確認を求める。
+  // 画面を通らない送信でも、答えのない候補が1つでもあればここで止まる。
+  // 候補の語は実名でありうるので、本人への応答にだけ入れ、ログには出さない。
+  if (anonymized.unconfirmed.length > 0) {
+    clearRestoreMap(restoreMap);
+    return Response.json(
+      {
+        error: "名前かもしれない言葉があります。確認してから作成してください。",
+        nameCandidates: anonymized.unconfirmed,
+      },
+      { status: 409 },
+    );
+  }
+
+  // 確認で止めた回は数えない（AIを呼ぶ直前に回数を記録する）
+  if (!isUnlimitedEmail(user.email)) {
+    const limitError = await checkAndRecordGenerationLimit(supabase, user.id);
+    if (limitError) {
+      clearRestoreMap(restoreMap);
+      return limitError;
+    }
+  }
 
   const userMessage = buildFifthSheetUserMessage({
     visitDate,

@@ -16,6 +16,20 @@ const LABEL_CLASS = "text-sm font-medium text-zinc-700 dark:text-zinc-300";
 
 const DRAFT_KEY = "care-manager-ai:visit-record-draft";
 
+/** 人名候補の確認ダイアログで本人が選んだ答え */
+type NameChoice = "mask" | "allow";
+type NameAnswers = { mask: string[]; allow: string[] };
+const NO_NAME_ANSWERS: NameAnswers = { mask: [], allow: [] };
+
+/** 確認ダイアログの状態。answers はこれまでに答えた分（2回目以降の確認でも引き継ぐ）。 */
+type NameCheck = {
+  mode: GenerationMode;
+  candidates: string[];
+  choices: Record<string, NameChoice>;
+  register: Set<string>;
+  answers: NameAnswers;
+};
+
 export default function VisitRecordForm({
   defaultVisitDate,
   cannedPhrases,
@@ -38,10 +52,14 @@ export default function VisitRecordForm({
   const [saveErrorMessage, setSaveErrorMessage] = useState("");
   const [showSavedToast, setShowSavedToast] = useState(false);
   const resultRef = useRef<HTMLElement>(null);
+  const [nameCheck, setNameCheck] = useState<NameCheck | null>(null);
+  const [isConfirmingNames, setIsConfirmingNames] = useState(false);
 
   // チェックした定型文は生成完了後にテキスト末尾へ連結するだけで、AIには渡さない。
   // 生成のたびにリセットし、前回チェックした内容を次の記録へ引きずらないようにする。
   const [checkedPhraseIds, setCheckedPhraseIds] = useState<Set<string>>(new Set());
+  // 名前の確認で止まったときに、チェックしていた定型文を元に戻すための控え
+  const selectedPhraseIdsRef = useRef<string[]>([]);
 
   // 画面は常に空の状態で開く。下書きは自動では読み込まず、存在を検知するだけにする
   // （読み込むかどうかは「前回の下書きを復元」リンク経由でユーザーに選んでもらう）。
@@ -121,7 +139,7 @@ export default function VisitRecordForm({
 
   const canSubmit = note.trim() !== "" && !isGenerating;
 
-  async function handleGenerate(targetMode: GenerationMode) {
+  async function handleGenerate(targetMode: GenerationMode, nameAnswers: NameAnswers = NO_NAME_ANSWERS) {
     if (isGenerating) return;
 
     // この回でテキストに連結する定型文を確定し、チェックはすぐに外す
@@ -129,6 +147,7 @@ export default function VisitRecordForm({
     const selectedPhraseBodies = cannedPhrases
       .filter((phrase) => checkedPhraseIds.has(phrase.id))
       .map((phrase) => phrase.body);
+    selectedPhraseIdsRef.current = [...checkedPhraseIds];
     setCheckedPhraseIds(new Set());
 
     setMode(targetMode);
@@ -142,12 +161,26 @@ export default function VisitRecordForm({
       const response = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ visitDate, displayName, note, mode: targetMode }),
+        body: JSON.stringify({ visitDate, displayName, note, mode: targetMode, nameAnswers }),
       });
 
       // 生成が始まる前の失敗は、通常の JSON エラーとして返る
       if (!response.ok || !response.body) {
-        const data: { error?: string } = await response.json().catch(() => ({}));
+        const data: { error?: string; nameCandidates?: unknown } = await response
+          .json()
+          .catch(() => ({}));
+        // 敬称なしの名前らしい語がある。AIには送られていないので、本人に確認してもらう。
+        if (response.status === 409 && Array.isArray(data.nameCandidates)) {
+          setCheckedPhraseIds(new Set(selectedPhraseIdsRef.current));
+          setNameCheck({
+            mode: targetMode,
+            candidates: data.nameCandidates.filter((word): word is string => typeof word === "string"),
+            choices: {},
+            register: new Set(),
+            answers: nameAnswers,
+          });
+          return;
+        }
         setErrorMessage(data.error ?? "第5表の作成に失敗しました。");
         return;
       }
@@ -200,6 +233,56 @@ export default function VisitRecordForm({
     } finally {
       setIsGenerating(false);
     }
+  }
+
+  function chooseName(word: string, choice: NameChoice) {
+    setNameCheck((current) =>
+      current ? { ...current, choices: { ...current.choices, [word]: choice } } : current,
+    );
+  }
+
+  function toggleRegister(word: string, checked: boolean) {
+    setNameCheck((current) => {
+      if (!current) return current;
+      const register = new Set(current.register);
+      if (checked) register.add(word);
+      else register.delete(word);
+      return { ...current, register };
+    });
+  }
+
+  const allNamesAnswered =
+    nameCheck !== null && nameCheck.candidates.every((word) => nameCheck.choices[word] !== undefined);
+
+  async function handleConfirmNames() {
+    if (!nameCheck || !allNamesAnswered || isConfirmingNames) return;
+    setIsConfirmingNames(true);
+
+    const masked = nameCheck.candidates.filter((word) => nameCheck.choices[word] === "mask");
+    const allowed = nameCheck.candidates.filter((word) => nameCheck.choices[word] === "allow");
+
+    // 「辞書にも登録」にチェックした名前は、次回から自動で伏せる。
+    // 登録に失敗しても、今回の作成では伏せて送るので先へ進む。
+    for (const word of masked.filter((name) => nameCheck.register.has(name))) {
+      try {
+        await fetch("/api/known-names", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ category: "person", name: word }),
+        });
+      } catch {
+        // 無視する
+      }
+    }
+
+    const answers: NameAnswers = {
+      mask: [...nameCheck.answers.mask, ...masked],
+      allow: [...nameCheck.answers.allow, ...allowed],
+    };
+    const mode = nameCheck.mode;
+    setNameCheck(null);
+    setIsConfirmingNames(false);
+    await handleGenerate(mode, answers);
   }
 
   async function handleCopy() {
@@ -332,6 +415,9 @@ export default function VisitRecordForm({
           onChange={(event) => setNote(event.target.value)}
           className={`${FIELD_CLASS} min-h-[55vh] resize-y leading-relaxed sm:min-h-[24rem]`}
         />
+        <p className="text-xs text-zinc-500 dark:text-zinc-400">
+          家族は「長女」「夫」など続柄で、他事業所の方は「デイの担当者」など役割で書くと安全です。
+        </p>
       </div>
 
       {cannedPhrases.length > 0 && (
@@ -374,6 +460,96 @@ export default function VisitRecordForm({
         >
           {errorMessage}
         </p>
+      )}
+
+      {nameCheck !== null && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-4 sm:items-center">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="name-check-title"
+            className="flex max-h-[85vh] w-full max-w-md flex-col gap-4 overflow-y-auto rounded-2xl bg-white p-5 shadow-xl dark:bg-zinc-900"
+          >
+            <div className="flex flex-col gap-1">
+              <h2 id="name-check-title" className="text-base font-bold text-zinc-900 dark:text-zinc-50">
+                次の言葉は人の名前ですか？
+              </h2>
+              <p className="text-sm text-zinc-600 dark:text-zinc-400">
+                まだAIには送っていません。名前なら、記号に置き換えてから送ります。
+              </p>
+            </div>
+
+            <ul className="flex flex-col gap-3">
+              {nameCheck.candidates.map((word) => {
+                const choice = nameCheck.choices[word];
+                return (
+                  <li
+                    key={word}
+                    className="flex flex-col gap-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700"
+                  >
+                    <p className="text-base font-semibold text-zinc-900 dark:text-zinc-50">「{word}」</p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => chooseName(word, "mask")}
+                        aria-pressed={choice === "mask"}
+                        className={`flex-1 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
+                          choice === "mask"
+                            ? "border-teal-700 bg-teal-700 text-white"
+                            : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                        }`}
+                      >
+                        名前なので伏せる
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => chooseName(word, "allow")}
+                        aria-pressed={choice === "allow"}
+                        className={`flex-1 rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors ${
+                          choice === "allow"
+                            ? "border-zinc-700 bg-zinc-700 text-white dark:border-zinc-300 dark:bg-zinc-300 dark:text-zinc-900"
+                            : "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+                        }`}
+                      >
+                        名前ではない
+                      </button>
+                    </div>
+                    {choice === "mask" && (
+                      <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+                        <input
+                          type="checkbox"
+                          checked={nameCheck.register.has(word)}
+                          onChange={(event) => toggleRegister(word, event.target.checked)}
+                          className="size-5 shrink-0"
+                        />
+                        辞書にも登録して、次から自動で伏せる
+                      </label>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setNameCheck(null)}
+                disabled={isConfirmingNames}
+                className="flex-1 rounded-xl border border-zinc-300 bg-white px-3 py-3 text-sm font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-40 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+              >
+                メモを直す
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmNames()}
+                disabled={!allNamesAnswered || isConfirmingNames}
+                className="flex-1 rounded-xl bg-teal-700 px-3 py-3 text-sm font-bold text-white hover:bg-teal-800 disabled:cursor-not-allowed disabled:bg-zinc-300 disabled:text-zinc-500 dark:disabled:bg-zinc-800 dark:disabled:text-zinc-600"
+              >
+                {isConfirmingNames ? "送信中..." : "この内容で作成"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {(result !== "" || isGenerating) && (

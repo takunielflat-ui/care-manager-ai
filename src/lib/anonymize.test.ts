@@ -11,6 +11,8 @@ import assert from "node:assert/strict";
 
 import {
   anonymizeForAI,
+  anonymizeWithNameCheck,
+  findNameCandidates,
   clearRestoreMap,
   containsOriginalTerm,
   createStreamRestorer,
@@ -183,4 +185,102 @@ test("対応表は破棄できる（破棄後は何も戻さない）", () => {
   const { restoreMap } = anonymizeForAI({ displayName: "山田 花子様", note: ROUNDTRIP_NOTE });
   clearRestoreMap(restoreMap);
   assert.equal(restoreFromAI("B氏と面談。", restoreMap), "B氏と面談。");
+});
+
+/* ---------------------------------------------------------------------
+ *  敬称なしの人名候補の検出（送る前に止めて確認する）
+ *  名前はすべて架空。利用者名は「架空 太郎」で固定する。
+ * ------------------------------------------------------------------- */
+
+const check = (note: string, answers?: { mask: string[]; allow: string[] }) =>
+  anonymizeWithNameCheck({ displayName: "架空 太郎", note }, undefined, answers);
+
+/** 名前を「伏せる」と答えたあとにAIへ送る文章（伏せた語が残っていないこと・未確認が残らないことを確かめる） */
+function sendAfterMasking(note: string) {
+  const first = check(note);
+  const second = check(note, { mask: first.unconfirmed, allow: [] });
+  assert.deepEqual(second.unconfirmed, [], `未確認の候補が残っている: ${note}`);
+  return { candidates: first.unconfirmed, sent: second.note };
+}
+
+const LEAK_CASES: [string, string][] = [
+  ["長女の花子さんから電話", "花子"],
+  ["長女の花子から電話", "花子"],
+  ["ヘルパーの佐藤から報告", "佐藤"],
+  ["佐藤ヘルパーより報告", "佐藤"],
+  ["田中Drに相談", "田中"],
+  ["本人は山本と話したいとのこと", "山本"],
+];
+
+for (const [note, name] of LEAK_CASES) {
+  test(`実名がAIに渡らない：${note}`, () => {
+    const { sent } = sendAfterMasking(note);
+    assert.ok(!sent.includes(name), `「${name}」が送信文に残っている: ${sent}`);
+  });
+}
+
+test("敬称なしの名前は、答えるまで未確認として残る", () => {
+  assert.deepEqual(check("長女の花子から電話").unconfirmed, ["花子"]);
+  assert.deepEqual(check("ヘルパーの佐藤から報告").unconfirmed, ["佐藤"]);
+  assert.deepEqual(check("佐藤ヘルパーより報告").unconfirmed, ["佐藤"]);
+  assert.deepEqual(check("田中Drに相談").unconfirmed, ["田中"]);
+  assert.deepEqual(check("本人は山本と話したいとのこと").unconfirmed, ["山本"]);
+  // 敬称つきはこれまでどおり自動で伏せるので、確認は要らない
+  assert.deepEqual(check("長女の花子さんから電話").unconfirmed, []);
+});
+
+test("「名前ではない」と答えた語はそのまま送る", () => {
+  const result = check("本人は山本と話したいとのこと", { mask: [], allow: ["山本"] });
+  assert.deepEqual(result.unconfirmed, []);
+  assert.ok(result.note.includes("山本"));
+});
+
+test("伏せた名前は、AIの出力で元の名前に戻る", () => {
+  const result = check("ヘルパーの佐藤から報告", { mask: ["佐藤"], allow: [] });
+  const label = result.note.match(/[A-Z]様/)?.[0];
+  assert.ok(label, result.note);
+  assert.equal(restoreFromAI(`ヘルパーの${label.replace("様", "氏")}より報告あり。`, result.restoreMap), "ヘルパーの佐藤氏より報告あり。");
+});
+
+test("名字＋名前（敬称なし）・役割つきも拾う", () => {
+  assert.deepEqual(check("佐藤花子より電話あり").unconfirmed, ["佐藤花子"]);
+  assert.deepEqual(check("鈴木主治医に報告").unconfirmed, ["鈴木"]);
+  assert.deepEqual(check("夫の健一が付き添い").unconfirmed, ["健一"]);
+  assert.deepEqual(check("長男のケンジから連絡").unconfirmed, ["ケンジ"]);
+});
+
+test("「佐々木さん」のような「々」入りの名前も敬称つきなら丸ごと伏せる", () => {
+  const { note } = run("架空 太郎", "佐々木さんと面談");
+  assert.ok(!note.includes("佐々"), note);
+});
+
+test("誤検出しすぎない：地名・社名・よくある言い回しでは止めない", () => {
+  for (const note of [
+    "中村橋のスーパーへ買い物",
+    "本田技研の工場に勤めていた",
+    "長女の自宅で同居している",
+    "主治医の指示どおり服薬",
+    "ヘルパーのサービス内容を変更",
+    "担当の変更について説明",
+    "夫の介護で疲れている",
+    "前回同様、体調は安定",
+    "途中田んぼの横を通って帰宅",
+    "長女から電話あり",
+  ]) {
+    assert.deepEqual(check(note).unconfirmed, [], note);
+  }
+});
+
+test("利用者本人の名前・辞書の語・すでに伏せた語は候補にしない", () => {
+  assert.deepEqual(
+    anonymizeWithNameCheck({ displayName: "山田 花子", note: "山田は元気。ヘルパーの小林から報告" }, {
+      person: ["小林"], hospital: [], facility: [], place: [],
+    }).unconfirmed,
+    [],
+  );
+});
+
+test("候補の検出は文章だけを見る（findNameCandidates 単体）", () => {
+  assert.deepEqual(findNameCandidates("ヘルパーの佐藤とB様で相談"), ["佐藤"]);
+  assert.deepEqual(findNameCandidates("ヘルパーの佐藤とB様で相談", ["佐藤"]), []);
 });
