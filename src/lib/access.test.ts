@@ -226,6 +226,12 @@ test("API：単位数電卓以外のすべての API が requireFeature で権�
       assert.ok(code.includes("supabase.auth.getUser()") && code.includes("status: 401"), file);
       continue;
     }
+    // プランの管理：支払いが止まった人も使うので、ログインの確認だけ。顧客IDは必ず本人の行から取る
+    if (file.includes(join("billing", "portal"))) {
+      assert.ok(code.includes("supabase.auth.getUser()") && code.includes("status: 401"), file);
+      assert.ok(code.includes('.eq("user_id", user.id)') && !code.includes("request.json("), file);
+      continue;
+    }
     // Stripe の Webhook：ログインではなく、Stripe の署名で確かめる
     if (file.includes(join("stripe", "webhook"))) {
       assert.ok(code.includes("webhooks.constructEvent(") && code.includes("STRIPE_WEBHOOK_SECRET"), file);

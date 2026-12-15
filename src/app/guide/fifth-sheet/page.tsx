@@ -9,6 +9,7 @@ import { logError } from "@/lib/log";
 import { CONTACT_EMAIL } from "@/lib/sales";
 import { createClient } from "@/lib/supabase/server";
 import AppHeader from "../../_components/app-header";
+import PlanSection from "../../_components/plan-section";
 import StartTrial from "./_components/start-trial";
 
 export const metadata: Metadata = {
@@ -42,6 +43,9 @@ export default async function FifthSheetGuidePage() {
       />
 
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 px-4 py-6 text-base leading-relaxed text-zinc-700 dark:text-zinc-300">
+        {/* 以前に申し込んだ人（支払いが止まった・解約した）だけに出る */}
+        {enabled && <PlanSection />}
+
         <p>訪問のメモから、支援経過（第5表）の文章をAIが作ります。</p>
         <ul className="list-disc pl-6">
           <li>料金：{priceLabel("month")}、{priceLabel("half_year")}、または{priceLabel("year")}</li>

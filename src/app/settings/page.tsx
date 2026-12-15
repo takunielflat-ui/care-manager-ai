@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import AppHeader from "../_components/app-header";
+import PlanSection from "../_components/plan-section";
 import KnownNamesManager from "./_components/known-names-manager";
 import CannedPhrasesManager from "./_components/canned-phrases-manager";
 import { logError } from "@/lib/log";
@@ -31,11 +32,13 @@ export default async function SettingsPage() {
   return (
     <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-black">
       <AppHeader
-        title="匿名化辞書の設定"
-        description="「〜病院」「〜デイサービス」のような語尾が付かない固有名詞は自動で拾えません。AIに送る前に隠したい人名・病院名・施設名・地名をここに登録してください。"
+        title="設定"
+        description="匿名化辞書：「〜病院」「〜デイサービス」のような語尾が付かない固有名詞は自動で拾えません。AIに送る前に隠したい人名・病院名・施設名・地名をここに登録してください。"
       />
 
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-10 px-4 py-6">
+        <PlanSection />
+
         <KnownNamesManager initialKnownNames={data ?? []} />
 
         <section className="flex flex-col gap-4 border-t border-zinc-200 pt-8 dark:border-zinc-800">

@@ -18,6 +18,8 @@ export type SubscriptionLike = {
   status: string;
   metadata?: Record<string, string> | null;
   cancel_at_period_end: boolean;
+  /** 解約する日時。ポータルからの解約は、こちらだけに入ることがある */
+  cancel_at?: number | null;
   trial_start: number | null;
   trial_end: number | null;
   items: { data: { current_period_end: number; price?: { recurring?: { interval?: string; interval_count?: number } | null } | null }[] };
@@ -71,7 +73,7 @@ export function billingCustomerRow(sub: SubscriptionLike, ids: { userId: string;
     plan_interval: planInterval(sub),
     current_period_end: end === null ? null : toIso(end),
     trial_end: sub.trial_end === null ? null : toIso(sub.trial_end),
-    cancel_at_period_end: sub.cancel_at_period_end,
+    cancel_at_period_end: sub.cancel_at_period_end || Boolean(sub.cancel_at),
     updated_at: new Date().toISOString(),
     ...(sub.trial_start !== null ? { trial_used_at: toIso(sub.trial_start) } : {}),
   };

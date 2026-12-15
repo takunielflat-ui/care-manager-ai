@@ -16,6 +16,8 @@ import { PGlite } from "@electric-sql/pglite";
 
 import { activeFeatures } from "../access.ts";
 import { checkoutNotice, jstMonthDay, planFromRecurring, priceLabel, trialEndsAt } from "./plans.ts";
+import { portalConfigParams, portalKey } from "./portal-config.ts";
+import { billingSummary } from "./summary.ts";
 import {
   billingCustomerRow,
   entitlementChange,
@@ -116,6 +118,47 @@ test("Webhookのイベントから、取り直すサブスクのIDを取り出�
   assert.equal(subscriptionIdFromEvent({ type: "invoice.paid", data: { object: { parent: { subscription_details: { subscription: "sub_3" } } } } }), "sub_3");
   assert.equal(subscriptionIdFromEvent({ type: "invoice.payment_failed", data: { object: { parent: null } } }), null);
   assert.equal(subscriptionIdFromEvent({ type: "customer.created", data: { object: { id: "cus_1" } } }), null);
+});
+
+/* ---------- プランの管理 ---------- */
+
+test("ポータルからの解約（cancel_at だけが入る形）も、解約の手続き済みとして記録する", () => {
+  const ids = { userId: "user-1", email: "a@example.test", customerId: "cus_test_1" };
+  assert.equal(billingCustomerRow(sub(), ids).cancel_at_period_end, false);
+  assert.equal(billingCustomerRow(sub({ cancel_at: sec("2027-01-13T03:00:00+09:00") }), ids).cancel_at_period_end, true);
+  assert.equal(billingCustomerRow(sub({ cancel_at_period_end: true, cancel_at: null }), ids).cancel_at_period_end, true);
+});
+
+test("ポータルの設定：解約は期間の終わり・無料期間は続く・短い期間への変更は期間の終わりから・メールは変えられない", () => {
+  const prices = ["price_m", "price_h", "price_y"];
+  const { features, metadata } = portalConfigParams("prod_1", prices);
+  assert.equal(features.subscription_cancel?.mode, "at_period_end");
+  assert.equal(features.subscription_cancel?.proration_behavior, "none");
+  assert.equal(features.subscription_update?.trial_update_behavior, "continue_trial");
+  assert.deepEqual(features.subscription_update?.schedule_at_period_end, { conditions: [{ type: "shortening_interval" }] });
+  assert.deepEqual(features.subscription_update?.products, [{ product: "prod_1", prices }]);
+  assert.equal(features.customer_update?.enabled, false);
+  assert.deepEqual(metadata, { caremane_portal: portalKey(prices) });
+  assert.notEqual(portalKey(prices), portalKey(["price_m", "price_h2", "price_y"]));
+});
+
+test("プランの管理の表示：状態ごとの日付と案内", () => {
+  const row = {
+    status: "trialing",
+    plan_interval: "half_year",
+    current_period_end: "2027-01-13T18:00:00Z",
+    trial_end: "2027-01-13T18:00:00Z",
+    cancel_at_period_end: false,
+  };
+  const trial = billingSummary(row);
+  assert.equal(trial.plan, "6か月11,400円（税込）");
+  assert.ok(trial.detail.startsWith("2027年1月14日から有料")); // 日本時間
+  assert.ok(billingSummary({ ...row, cancel_at_period_end: true }).detail.includes("料金はかかりません"));
+  assert.equal(billingSummary({ ...row, status: "active" }).detail, "次の課金日は2027年1月14日です。");
+  assert.ok(billingSummary({ ...row, status: "active", cancel_at_period_end: true }).detail.includes("2027年1月14日まで"));
+  assert.equal(billingSummary({ ...row, status: "past_due" }).warning, true);
+  assert.equal(billingSummary({ ...row, status: "unpaid" }).warning, true);
+  assert.equal(billingSummary({ ...row, status: "canceled" }).state, "終了しています");
 });
 
 /* ---------- データベース（supabase/subscription.sql） ---------- */

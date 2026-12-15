@@ -6,8 +6,8 @@ import { billingEnabled, getStripe, priceId } from "@/lib/billing/stripe";
 import { logError } from "@/lib/log";
 import { createClient } from "@/lib/supabase/server";
 
-/** 経過記録を使える状態のサブスクがあるなら、新しく申し込ませない（二重契約の防止） */
-const USABLE_STATUSES = ["trialing", "active", "past_due"];
+/** 続いている契約（未払いで止まっているものも含む）があるなら、新しく申し込ませない（二重契約の防止） */
+const ONGOING_STATUSES = ["trialing", "active", "past_due", "unpaid"];
 
 /**
  * 経過記録プランの申し込み：ログイン中の人のために、Stripeの決済画面（Checkout Session）を作ってURLを返す。
@@ -53,9 +53,9 @@ export async function POST(request: Request) {
     logError("Failed to read billing state", billingError ?? trialError);
     return Response.json({ error: "時間をおいて、もう一度お試しください。" }, { status: 500 });
   }
-  if (billing && USABLE_STATUSES.includes(billing.status ?? "")) {
+  if (billing && ONGOING_STATUSES.includes(billing.status ?? "")) {
     return Response.json(
-      { error: "すでにお申し込み済みです。「設定」画面の「プランの管理」をご確認ください。" },
+      { error: "すでにお申し込み済みです。「プランの管理」をご確認ください。" },
       { status: 409 },
     );
   }
