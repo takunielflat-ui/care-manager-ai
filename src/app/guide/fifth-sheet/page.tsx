@@ -44,7 +44,7 @@ export default async function FifthSheetGuidePage() {
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 px-4 py-6 text-base leading-relaxed text-zinc-700 dark:text-zinc-300">
         <p>訪問のメモから、支援経過（第5表）の文章をAIが作ります。</p>
         <ul className="list-disc pl-6">
-          <li>料金：{priceLabel("month")}、または{priceLabel("year")}</li>
+          <li>料金：{priceLabel("month")}、{priceLabel("half_year")}、または{priceLabel("year")}</li>
           <li>
             {trialEligible
               ? `初めての方は、最初の${TRIAL_DAYS}日間は無料です（お一人様1回限り）。無料期間中に解約すれば、料金はかかりません。`

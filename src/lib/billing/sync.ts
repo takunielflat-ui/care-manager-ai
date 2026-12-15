@@ -4,7 +4,7 @@
  *  Webhook は、届いたイベントの中身ではなく「Stripeから取り直した最新のサブスク」を
  *  ここに渡す。だから同じイベントが2回届いても、順番が前後しても、結果は同じになる。
  * ===================================================================== */
-import { isPlanInterval, type PlanInterval } from "./plans.ts";
+import { planFromRecurring, type PlanInterval } from "./plans.ts";
 
 /** 経過記録を使える状態（無料期間中・有料中・支払いの再試行中） */
 const USABLE_STATUSES = new Set(["trialing", "active", "past_due"]);
@@ -20,7 +20,7 @@ export type SubscriptionLike = {
   cancel_at_period_end: boolean;
   trial_start: number | null;
   trial_end: number | null;
-  items: { data: { current_period_end: number; price?: { recurring?: { interval?: string } | null } | null }[] };
+  items: { data: { current_period_end: number; price?: { recurring?: { interval?: string; interval_count?: number } | null } | null }[] };
 };
 
 export type EntitlementChange = { action: "grant"; expiresAt: string } | { action: "revoke" };
@@ -34,8 +34,7 @@ export function periodEnd(sub: SubscriptionLike): number | null {
 }
 
 export function planInterval(sub: SubscriptionLike): PlanInterval | null {
-  const interval = sub.items.data[0]?.price?.recurring?.interval;
-  return isPlanInterval(interval) ? interval : null;
+  return planFromRecurring(sub.items.data[0]?.price?.recurring);
 }
 
 /** このサブスクの状態なら、経過記録の権限を付けるか外すか */

@@ -8,6 +8,7 @@ import type { PlanInterval } from "./plans";
  *  Stripe の設定（サーバー専用。画面側のコードから読み込むとビルドが失敗する）
  *    STRIPE_SECRET_KEY     … シークレットキー（テストは sk_test_…、本番は sk_live_…）
  *    STRIPE_PRICE_MONTHLY  … 経過記録プラン 月額の価格ID（price_…）
+ *    STRIPE_PRICE_HALF_YEARLY … 経過記録プラン 6か月の価格ID（price_…）
  *    STRIPE_PRICE_YEARLY   … 経過記録プラン 年額の価格ID（price_…）
  *    STRIPE_WEBHOOK_SECRET … Webhookの署名シークレット（whsec_…）
  *  どれかが未設定なら、申し込みボタンは「準備中」になる（本番に先に出しても売り出されない）。
@@ -26,8 +27,17 @@ export function usableSecretKey(
   return key;
 }
 
+/** プランごとの価格ID（未設定なら undefined） */
+function priceIds(): Record<PlanInterval, string | undefined> {
+  return {
+    month: process.env.STRIPE_PRICE_MONTHLY,
+    half_year: process.env.STRIPE_PRICE_HALF_YEARLY,
+    year: process.env.STRIPE_PRICE_YEARLY,
+  };
+}
+
 export function billingEnabled(): boolean {
-  return Boolean(usableSecretKey() && process.env.STRIPE_PRICE_MONTHLY && process.env.STRIPE_PRICE_YEARLY);
+  return Boolean(usableSecretKey()) && Object.values(priceIds()).every(Boolean);
 }
 
 let client: Stripe | null = null;
@@ -40,7 +50,7 @@ export function getStripe(): Stripe {
 }
 
 export function priceId(interval: PlanInterval): string {
-  const id = interval === "month" ? process.env.STRIPE_PRICE_MONTHLY : process.env.STRIPE_PRICE_YEARLY;
+  const id = priceIds()[interval];
   if (!id) throw new Error("STRIPE_PRICE_* is not set");
   return id;
 }

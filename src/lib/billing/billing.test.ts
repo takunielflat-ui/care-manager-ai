@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 
 import { activeFeatures } from "../access.ts";
-import { checkoutNotice, jstMonthDay, priceLabel, trialEndsAt } from "./plans.ts";
+import { checkoutNotice, jstMonthDay, planFromRecurring, priceLabel, trialEndsAt } from "./plans.ts";
 import {
   billingCustomerRow,
   entitlementChange,
@@ -58,6 +58,17 @@ test("説明文：2回目（無料期間なし）・年額 → 本日から年�
   assert.ok(text.includes("毎年同じ日"));
   assert.ok(!text.includes("最初の30日間は無料"));
   assert.equal(priceLabel("month"), "月額1,980円（税込）");
+});
+
+test("6か月プラン：説明文の金額と周期、Stripeの価格（1か月×6）からの判定", () => {
+  const text = checkoutNotice("half_year", true, NOW);
+  assert.ok(text.includes("1月13日から6か月11,400円（税込）を、6か月ごとの同じ日に自動"));
+  assert.ok(text.length <= 1200);
+  assert.equal(planFromRecurring({ interval: "month", interval_count: 1 }), "month");
+  assert.equal(planFromRecurring({ interval: "month", interval_count: 6 }), "half_year");
+  assert.equal(planFromRecurring({ interval: "year", interval_count: 1 }), "year");
+  assert.equal(planFromRecurring({ interval: "month", interval_count: 3 }), null);
+  assert.equal(planFromRecurring(null), null);
 });
 
 /* ---------- 権限を付ける／外す ---------- */
@@ -111,6 +122,8 @@ test("Webhookのイベントから、取り直すサブスクのIDを取り出�
 
 const SCHEMA = readFileSync(new URL("../../../supabase/schema.sql", import.meta.url), "utf8").replace(/\r\n/g, "\n");
 const SUBSCRIPTION_SQL = readFileSync(new URL("../../../supabase/subscription.sql", import.meta.url), "utf8");
+
+const HALF_YEAR_SQL = readFileSync(new URL("../../../supabase/subscription-half-year.sql", import.meta.url), "utf8");
 
 const USER_A = "00000000-0000-0000-0000-00000000000a";
 const USER_B = "00000000-0000-0000-0000-00000000000b";
@@ -190,6 +203,19 @@ test("DB：顧客の対応表は本人の行しか読めず、画面側からは
     await assert.rejects(db.exec(`update public.billing_customers set status = 'active' where user_id = '${USER_A}'`));
     await assert.rejects(db.exec(`insert into public.user_entitlements (user_id, feature, source) values ('${USER_A}', 'fifth_sheet', 'subscription')`));
   });
+});
+
+test("DB：6か月プランの追加SQL — 実行前は half_year を拒否し、実行後は受け付ける。前の行は残る", async () => {
+  const db = await setupDatabase();
+  const insert = (id: string, plan: string) =>
+    db.exec(`insert into public.billing_customers (user_id, email, stripe_customer_id, plan_interval) values ('${id}', 'x@example.test', 'cus_${plan}', '${plan}')`);
+  await insert(USER_A, "month");
+  await assert.rejects(insert(USER_B, "half_year"));
+  await db.exec(HALF_YEAR_SQL);
+  await insert(USER_B, "half_year");
+  await assert.rejects(insert("00000000-0000-0000-0000-0000000000cc", "week"));
+  const { rows } = await db.query<{ n: number }>("select count(*)::int as n from public.billing_customers");
+  assert.equal(rows[0].n, 2);
 });
 
 test("DB：無料は1人1回 — 同じアカウント、または同じメールアドレスで使っていれば「使用済み」", async () => {

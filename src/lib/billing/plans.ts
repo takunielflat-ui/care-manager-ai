@@ -3,7 +3,7 @@
  *  ※ 料金を変えるときは、Stripeの価格・特商法表記・利用規約もあわせて直す
  * ===================================================================== */
 
-export const PLAN_INTERVALS = ["month", "year"] as const;
+export const PLAN_INTERVALS = ["month", "half_year", "year"] as const;
 export type PlanInterval = (typeof PLAN_INTERVALS)[number];
 
 export const isPlanInterval = (value: unknown): value is PlanInterval =>
@@ -11,6 +11,7 @@ export const isPlanInterval = (value: unknown): value is PlanInterval =>
 
 export const PLANS: Record<PlanInterval, { label: string; price: number; every: string }> = {
   month: { label: "月額", price: 1980, every: "毎月" },
+  half_year: { label: "6か月", price: 11400, every: "6か月ごとの" },
   year: { label: "年額", price: 21780, every: "毎年" },
 };
 
@@ -20,6 +21,15 @@ export const TRIAL_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export const yen = (n: number) => `${n.toLocaleString("ja-JP")}円`;
+
+/** Stripeの価格の「間隔」と「回数」→ プラン。6か月は「1か月 × 6」で登録される。想定外の組み合わせは null */
+export function planFromRecurring(recurring: { interval?: string; interval_count?: number } | null | undefined): PlanInterval | null {
+  const count = recurring?.interval_count ?? 1;
+  if (recurring?.interval === "month" && count === 1) return "month";
+  if (recurring?.interval === "month" && count === 6) return "half_year";
+  if (recurring?.interval === "year" && count === 1) return "year";
+  return null;
+}
 
 /** 例：「月額1,980円（税込）」 */
 export const priceLabel = (interval: PlanInterval) => `${PLANS[interval].label}${yen(PLANS[interval].price)}（税込）`;

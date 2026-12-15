@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "リクエストの形式が不正です。" }, { status: 400 });
   }
   if (!isPlanInterval(body.interval)) {
-    return Response.json({ error: "月額か年額を選んでください。" }, { status: 400 });
+    return Response.json({ error: "月額・6か月・年額のどれかを選んでください。" }, { status: 400 });
   }
   const interval = body.interval;
 

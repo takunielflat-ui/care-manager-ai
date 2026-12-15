@@ -175,7 +175,7 @@ export default function AssessmentLandingPage() {
             <div className="flex flex-col gap-3 rounded-lg border border-zinc-300 bg-white px-4 py-4 dark:border-zinc-700 dark:bg-zinc-950">
               <p>訪問のメモから、支援経過（第5表）の文章をAIが作ります。</p>
               <p className="font-bold text-zinc-900 dark:text-zinc-100">
-                {priceLabel("month")}／{priceLabel("year")}
+                {priceLabel("month")}／{priceLabel("half_year")}／{priceLabel("year")}
               </p>
               <p>初めての方は、最初の{TRIAL_DAYS}日間は無料です（お一人様1回限り）。</p>
               <Link

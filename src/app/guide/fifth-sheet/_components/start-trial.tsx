@@ -5,7 +5,7 @@ import { useState } from "react";
 import { PLANS, priceLabel, TRIAL_DAYS, type PlanInterval } from "@/lib/billing/plans";
 
 /**
- * 経過記録プランの申し込みボタン。月額／年額を選んで、Stripeの決済画面へ進む。
+ * 経過記録プランの申し込みボタン。月額／6か月／年額を選んで、Stripeの決済画面へ進む。
  * 決済画面はサーバー側で作る（/api/billing/checkout）。決済リンクは使わない。
  */
 export default function StartTrial({ trialEligible }: { trialEligible: boolean }) {
@@ -55,6 +55,7 @@ export default function StartTrial({ trialEligible }: { trialEligible: boolean }
             />
             <span>
               {priceLabel(key)}
+              {key === "half_year" && <span className="ml-2 text-sm text-teal-700 dark:text-teal-400">1か月あたり1,900円</span>}
               {key === "year" && <span className="ml-2 text-sm text-teal-700 dark:text-teal-400">11か月分で12か月</span>}
             </span>
           </label>
