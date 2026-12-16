@@ -47,7 +47,7 @@ export type Choice = {
   alone?: string;
   /** 移動用：介助の程度「手引き」 */
   tebiki?: boolean;
-  /** 入浴の場所用：回数（例「週2回」、未選択なら ""）を入れた文 */
+  /** 入浴の場所用：1か所だけ選んだときの、回数（例「週2回」、未選択なら ""）を入れた文 */
   place?: (count: string) => string;
 };
 
@@ -70,6 +70,8 @@ export type Item = {
   section: SectionId;
   type: "single" | "multi" | "text";
   choices: Choice[];
+  /** 以前は「1つだけ」だった複数選択の項目。保存済みの値が文字列のことがある */
+  wasSingle?: boolean;
   /** 任意項目（未確認に数えない） */
   optional?: boolean;
   /** 「〇〇は△△。」の〇〇。MERGE_GROUPS で同じ値の項目を1文にまとめるのに使う */
@@ -538,22 +540,27 @@ export const ITEMS: Item[] = [
   },
 
   /* ===== 入浴 =====
-   * 場所と回数は1文（JOINS）。 */
+   * 場所と回数は1文（JOINS）。場所は複数選べる（デイでもショートでも入る人がいるため）。
+   * 複数選んだときは say をつなぎ、回数は全部あわせた回数として書く。
+   * 「清拭のみ」は入浴していないという意味なので、他の場所と一緒には選べない（none）。 */
   {
     id: "nyuyoku_basho",
     label: "入浴の場所",
     section: "nyuyoku",
-    type: "single",
+    type: "multi",
+    wasSingle: true,
     choices: [
       { value: "自宅の浴槽", place: (k) => `自宅の浴槽で${k}入浴。` },
-      { value: "自宅のシャワーのみ", place: (k) => (k ? `自宅で${k}、シャワー浴のみ。` : "自宅でシャワー浴のみ。") },
+      { value: "自宅のシャワーのみ", say: "自宅（シャワー浴）", place: (k) => (k ? `自宅で${k}、シャワー浴のみ。` : "自宅でシャワー浴のみ。") },
       {
         value: "住まいの施設の浴室（住宅型有料老人ホーム・サ高住等）",
+        say: "住まいの施設の浴室",
         place: (k) => `住まいの施設の浴室で${k}入浴。`,
       },
       { value: "通所サービス", place: (k) => `通所サービスで${k}入浴。` },
+      { value: "ショートステイ", place: (k) => `ショートステイで${k}入浴。` },
       { value: "訪問入浴", place: (k) => `訪問入浴を${k}利用。` },
-      { value: "清拭のみ", place: (k) => (k ? `入浴はせず、清拭のみ（${k}）。` : "入浴はせず、清拭のみ。") },
+      { value: "清拭のみ", none: true, place: (k) => (k ? `入浴はせず、清拭のみ（${k}）。` : "入浴はせず、清拭のみ。") },
     ],
   },
   {
@@ -980,15 +987,17 @@ export const PAIRS: { a: string; b: string; both: (s: string) => string }[] = [
 
 /**
  * 2つの項目をいつも1文にする組（入浴の場所と回数：「通所サービスで週2回入浴。」）。
- * render には選んだ選択肢（未選択なら null）が渡る。
+ * 場所が複数なら「通所サービス・ショートステイで週2回入浴。」。
+ * render には選んだ選択肢（a は複数可。未選択なら空の配列／null）が渡る。
  */
-export const JOINS: { a: string; b: string; render: (a: Choice | null, b: Choice | null) => string }[] = [
+export const JOINS: { a: string; b: string; render: (a: Choice[], b: Choice | null) => string }[] = [
   {
     a: "nyuyoku_basho",
     b: "nyuyoku_kaisu",
-    render: (place, count) => {
+    render: (places, count) => {
       const k = count ? (count.say ?? count.value) : "";
-      if (place?.place) return place.place(k);
+      if (places.length === 1 && places[0].place) return places[0].place(k);
+      if (places.length > 1) return `${places.map((p) => p.say ?? p.value).join("・")}で${k}入浴。`;
       return k ? `入浴は${k}。` : "";
     },
   },
