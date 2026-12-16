@@ -6,6 +6,7 @@
  *  ★テンプレートにない項目・選択肢は受け付けない。
  * ===================================================================== */
 import { buildAssessmentText, choicesFor, normalizeNote } from "./build.ts";
+import { upgradeValue } from "./selection.ts";
 import { ITEMS, NOTE_MAX, SECTIONS, TEMPLATE_VERSION, type Notes, type Selections } from "./templates.ts";
 
 export const DISPLAY_NAME_MAX = 20;
@@ -92,15 +93,17 @@ export function parseAssessmentPayload(body: unknown): ParseResult {
       continue;
     }
 
+    // 公開前から開いていた画面は、入浴の場所を文字列で送ってくる
+    const values = upgradeValue(item, value);
     if (
-      !Array.isArray(value) ||
-      value.length === 0 ||
-      new Set(value).size !== value.length ||
-      !value.every((v) => typeof v === "string" && available.has(v))
+      !Array.isArray(values) ||
+      values.length === 0 ||
+      new Set(values).size !== values.length ||
+      !values.every((v) => typeof v === "string" && available.has(v))
     ) {
       return fail(`「${item.label}」の選択が正しくありません。`);
     }
-    selections[id] = value as string[];
+    selections[id] = values as string[];
   }
 
   // 備考は任意。送られてこなければ空とみなす（古い画面からの保存）

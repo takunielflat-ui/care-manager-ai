@@ -142,9 +142,9 @@ export function buildAssessmentText(input: AssessmentInput): AssessmentResult {
       if (join) {
         done.add(join.b);
         const other = byId.get(join.b)!;
-        const a = picks.get(item.id)?.[0] ?? null;
+        const a = picks.get(item.id) ?? [];
         const b = picks.get(join.b)?.[0] ?? null;
-        if (!a && !item.optional) missing(item);
+        if (a.length === 0 && !item.optional) missing(item);
         const text = join.render(a, b);
         if (text) pieces.push({ text });
         if (!b && !other.optional) missing(other);

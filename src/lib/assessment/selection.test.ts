@@ -54,3 +54,12 @@ test("続柄を初めて登録すると、「家族」のままの選択は外�
   assert.deepEqual(dropUnavailable({ kaji_chori: "家族" }, ITEMS, ["長女"]), {});
   assert.deepEqual(dropUnavailable({ kaji_chori: "家族" }, ITEMS, []), { kaji_chori: "家族" });
 });
+
+test("入浴の場所：以前の「1つだけ」の形で保存した値を引き継いで、追加で選べる", () => {
+  const old = { nyuyoku_basho: "通所サービス" };
+  assert.deepEqual(dropUnavailable(old, ITEMS, []), { nyuyoku_basho: ["通所サービス"] });
+  assert.deepEqual(toggleChoice(old, item("nyuyoku_basho"), "ショートステイ"), {
+    nyuyoku_basho: ["通所サービス", "ショートステイ"],
+  });
+  assert.deepEqual(toggleChoice(old, item("nyuyoku_basho"), "清拭のみ"), { nyuyoku_basho: ["清拭のみ"] });
+});
