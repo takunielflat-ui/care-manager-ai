@@ -9,6 +9,7 @@ import { logError } from "@/lib/log";
 import { CONTACT_EMAIL } from "@/lib/sales";
 import { createClient } from "@/lib/supabase/server";
 import AppHeader from "../../_components/app-header";
+import NoRealNames from "../../_components/no-real-names";
 import PlanSection from "../../_components/plan-section";
 import StartTrial from "./_components/start-trial";
 
@@ -57,6 +58,8 @@ export default async function FifthSheetGuidePage() {
           <li>解約は「設定」画面の「プランの管理」から、いつでもできます。</li>
           <li>AIに送る前に、名前などを記号に置き換えます。作った記録は30日で自動で消えます。</li>
         </ul>
+
+        <NoRealNames />
 
         {enabled ? (
           <StartTrial trialEligible={trialEligible} />

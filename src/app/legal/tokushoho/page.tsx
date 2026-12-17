@@ -6,8 +6,7 @@ export const metadata: Metadata = {
   title: "特定商取引法に基づく表記 | ケアマネAI",
 };
 
-/** ★経過記録プランの公開日に合わせて「◯」を実際の日付にする（③-B は④と同時に公開） */
-const REVISED = "2026年12月◯日 改定";
+const REVISED = "2026年12月19日 改定";
 
 const ON_REQUEST = "請求があった場合には遅滞なく開示いたします";
 
