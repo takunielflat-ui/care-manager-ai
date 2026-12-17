@@ -221,6 +221,22 @@ test("API：単位数電卓以外のすべての API が requireFeature で権�
     const code = readFileSync(file, "utf8");
     assert.ok(!code.includes("x-user-features") && !code.includes("FEATURES_HEADER"), `${file} がヘッダーを読んでいる`);
     if (file.includes("tanni-plans")) continue;
+    // 経過記録プランの申し込み：権限がまだない人が使う API なので、ログインの確認だけをする
+    if (file.includes(join("billing", "checkout"))) {
+      assert.ok(code.includes("supabase.auth.getUser()") && code.includes("status: 401"), file);
+      continue;
+    }
+    // プランの管理：支払いが止まった人も使うので、ログインの確認だけ。顧客IDは必ず本人の行から取る
+    if (file.includes(join("billing", "portal"))) {
+      assert.ok(code.includes("supabase.auth.getUser()") && code.includes("status: 401"), file);
+      assert.ok(code.includes('.eq("user_id", user.id)') && !code.includes("request.json("), file);
+      continue;
+    }
+    // Stripe の Webhook：ログインではなく、Stripe の署名で確かめる
+    if (file.includes(join("stripe", "webhook"))) {
+      assert.ok(code.includes("webhooks.constructEvent(") && code.includes("STRIPE_WEBHOOK_SECRET"), file);
+      continue;
+    }
     const handlers = code.match(/export async function (GET|POST|PATCH|PUT|DELETE)\b/g) ?? [];
     const checks = code.match(/requireFeature\("(assessment|fifth_sheet)"\)/g) ?? [];
     assert.ok(handlers.length > 0, file);
@@ -240,4 +256,37 @@ test("proxy.ts：画面へ渡すヘッダーは、どの通り道でも setTrust
   assert.equal(trusted.length, nexts.length);
   assert.ok(!/NextResponse\.next\(\)/.test(code), "元のヘッダーのまま渡している所がある");
   assert.ok(!/headers:\s*request\.headers/.test(code), "元のヘッダーのまま渡している所がある");
+});
+
+test("経過記録プランの案内・申し込み後のページは、権限がなくても開ける。経過記録が使える人は案内からトップへ", () => {
+  assert.equal(requiredFeature("/guide/fifth-sheet"), null);
+  assert.equal(requiredFeature("/billing/thanks"), null);
+  const none = new Set<Feature>();
+  const assessmentOnly = new Set<Feature>(["assessment"]);
+  const fifth = new Set<Feature>(["fifth_sheet"]);
+  assert.equal(redirectFor("/guide/fifth-sheet", none), null);
+  assert.equal(redirectFor("/guide/fifth-sheet", assessmentOnly), null);
+  assert.equal(redirectFor("/guide/fifth-sheet", fifth), "/");
+  assert.equal(redirectFor("/billing/thanks", none), null);
+  assert.equal(redirectFor("/billing/thanks", fifth), null);
+});
+
+test("管理用キー（SUPABASE_SERVICE_ROLE_KEY）は Webhook 用の書き込み処理の中だけで使い、画面側に出さない", () => {
+  const all = (dir: string): string[] =>
+    readdirSync(dir).flatMap((name) => {
+      const path = join(dir, name);
+      return statSync(path).isDirectory() ? all(path) : /\.(ts|tsx)$/.test(name) ? [path] : [];
+    });
+  const users = all(SRC).filter((f) => !f.endsWith(".test.ts") && readFileSync(f, "utf8").includes("SUPABASE_SERVICE_ROLE_KEY"));
+  assert.deepEqual(users.map((f) => f.slice(SRC.length + 1).replaceAll("\\", "/")), ["lib/billing/writer.ts"]);
+
+  const writer = readFileSync(join(SRC, "lib", "billing", "writer.ts"), "utf8");
+  assert.ok(writer.startsWith('import "server-only";'));
+  assert.ok(!/NEXT_PUBLIC_SUPABASE_SERVICE|NEXT_PUBLIC_.*SERVICE_ROLE/.test(writer));
+  // 書き込む表は、権限の表と顧客の対応表の2つだけ
+  const tables = [...new Set([...writer.matchAll(/\.from\("([a-z_]+)"\)/g)].map((m) => m[1]))].sort();
+  assert.deepEqual(tables, ["billing_customers", "user_entitlements"]);
+  // writer.ts を読み込むのは Webhook だけ
+  const importers = all(SRC).filter((f) => !f.endsWith(".test.ts") && readFileSync(f, "utf8").includes("billing/writer"));
+  assert.deepEqual(importers.map((f) => f.slice(SRC.length + 1).replaceAll("\\", "/")), ["app/api/stripe/webhook/route.ts"]);
 });

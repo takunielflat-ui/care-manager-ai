@@ -20,7 +20,7 @@ const LINKS: MenuLink[] = [
   { href: "/assessment/help", label: "アセスメントの使い方", feature: "assessment" },
   { href: "/records", label: "記録一覧", feature: "fifth_sheet" },
   { href: "/tools/tanni", label: "単位数電卓" },
-  { href: "/settings", label: "辞書設定", feature: "fifth_sheet" },
+  { href: "/settings", label: "設定（辞書・プラン）", feature: "fifth_sheet" },
   { href: "/help", label: "使い方", feature: "fifth_sheet" },
 ];
 

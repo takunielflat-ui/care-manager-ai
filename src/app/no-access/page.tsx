@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 
-import { ASSESSMENT_GUIDE_PATH, EMAIL_HEADER } from "@/lib/access";
+import { ASSESSMENT_GUIDE_PATH, EMAIL_HEADER, FIFTH_SHEET_GUIDE_PATH } from "@/lib/access";
 import AppHeader from "../_components/app-header";
 
 /**
@@ -30,6 +30,13 @@ export default async function NoAccessPage() {
           className="self-start rounded-lg border border-teal-700 bg-white px-4 py-2.5 font-bold text-teal-700 dark:bg-zinc-950 dark:text-teal-400"
         >
           アセスメント機能のご案内
+        </Link>
+        <p>AIで支援経過（第5表）の文章を作る経過記録プランは、こちらからお申し込みいただけます。</p>
+        <Link
+          href={FIFTH_SHEET_GUIDE_PATH}
+          className="self-start rounded-lg border border-teal-700 bg-white px-4 py-2.5 font-bold text-teal-700 dark:bg-zinc-950 dark:text-teal-400"
+        >
+          経過記録プランのご案内
         </Link>
         <p>単位数・自己負担の電卓は、登録なしでどなたでもお使いいただけます。</p>
         <Link

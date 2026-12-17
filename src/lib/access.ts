@@ -111,6 +111,10 @@ export async function checkFeature(
 export const NO_ACCESS_PATH = "/no-access";
 /** アセスメントの権限がない人に見せる購入案内（仮） */
 export const ASSESSMENT_GUIDE_PATH = "/guide/assessment";
+/** 経過記録プランの案内（申し込み） */
+export const FIFTH_SHEET_GUIDE_PATH = "/guide/fifth-sheet";
+/** 申し込みのあとに戻ってくるページ（権限が付くまでの待ち合わせ） */
+export const BILLING_PATH = "/billing";
 
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
@@ -119,7 +123,14 @@ const under = (pathname: string, base: string) => pathname === base || pathname.
  * アセスメント以外の画面（トップ・記録一覧・辞書設定・使い方）は経過記録の画面。
  */
 export function requiredFeature(pathname: string): Feature | null {
-  if (pathname === NO_ACCESS_PATH || under(pathname, ASSESSMENT_GUIDE_PATH)) return null;
+  if (
+    pathname === NO_ACCESS_PATH ||
+    under(pathname, ASSESSMENT_GUIDE_PATH) ||
+    under(pathname, FIFTH_SHEET_GUIDE_PATH) ||
+    under(pathname, BILLING_PATH)
+  ) {
+    return null;
+  }
   if (under(pathname, "/assessment")) return "assessment";
   return "fifth_sheet";
 }
@@ -144,6 +155,7 @@ export function redirectFor(pathname: string, features: Set<Feature>): string | 
   if (required === null) {
     if (pathname === NO_ACCESS_PATH && features.size > 0) return homePath(features);
     if (under(pathname, ASSESSMENT_GUIDE_PATH) && features.has("assessment")) return "/assessment";
+    if (under(pathname, FIFTH_SHEET_GUIDE_PATH) && features.has("fifth_sheet")) return "/";
     return null;
   }
   if (features.has(required)) return null;
