@@ -113,3 +113,15 @@ test("備考：ないセクション・文字以外・長すぎるものは受�
   assert.match(errorOf({ ...valid, notes: ["x"] }), /形式/);
   assert.match(errorOf({ ...valid, notes: { kihon: "あ".repeat(301) } }), /基本動作.*300文字/);
 });
+
+test("入浴の場所：複数を受け付け、前の画面から届いた文字列も配列にそろえる", () => {
+  for (const [sent, kept] of [
+    [["通所サービス", "ショートステイ"], ["通所サービス", "ショートステイ"]],
+    ["通所サービス", ["通所サービス"]],
+  ]) {
+    const r = parseAssessmentPayload({ ...valid, selections: { nyuyoku_basho: sent } });
+    assert.ok(r.ok);
+    if (r.ok) assert.deepEqual(r.row.selections.nyuyoku_basho, kept);
+  }
+  errorOf({ ...valid, selections: { nyuyoku_basho: "ない場所" } });
+});

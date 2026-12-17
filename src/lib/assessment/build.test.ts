@@ -180,6 +180,18 @@ test("入浴：場所と回数を1文にまとめる。片方だけなら残り�
   assert.ok(run({ nyuyoku_kaisu: "週1回" }).text.includes("【入浴の場所：未確認】入浴は週1回。"));
 });
 
+test("入浴：場所は複数選べる（デイとショートなど）。清拭のみは他と一緒なら外す", () => {
+  const bath = (basho: string[], kaisu?: string) =>
+    run({ nyuyoku_basho: basho, ...(kaisu ? { nyuyoku_kaisu: kaisu } : {}) }).text;
+  assert.ok(bath(["ショートステイ"], "週1回").includes("ショートステイで週1回入浴。"));
+  // 押した順ではなく、選択肢の並び順でつなぐ
+  assert.ok(bath(["ショートステイ", "通所サービス"], "週2回").includes("通所サービス・ショートステイで週2回入浴。"));
+  assert.ok(bath(["通所サービス", "ショートステイ"]).includes("通所サービス・ショートステイで入浴。【回数：未確認】"));
+  assert.ok(bath(["自宅のシャワーのみ", "通所サービス"], "週2回").includes("自宅（シャワー浴）・通所サービスで週2回入浴。"));
+  assert.ok(bath(["清拭のみ"], "週2回").includes("入浴はせず、清拭のみ（週2回）。"));
+  assert.ok(!bath(["清拭のみ", "通所サービス"], "週2回").includes("清拭"));
+});
+
 test("複数選択：「・」でつなぎ、「特になし」は他と一緒なら外す", () => {
   assert.ok(run({ fuku_kufu: ["お薬カレンダー", "一包化"] }).text.includes("一包化・お薬カレンダーを使用。"));
   assert.ok(run({ kihon_bed: ["特になし"] }).text.includes("ベッド周りで使うものは特になし。"));

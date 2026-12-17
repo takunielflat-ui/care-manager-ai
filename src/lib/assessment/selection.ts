@@ -6,6 +6,10 @@
 import { choicesFor } from "./build.ts";
 import type { Item, Selections } from "./templates.ts";
 
+/** 以前「1つだけ」だった項目（入浴の場所）は、保存済みの値が文字列なので配列にそろえる */
+export const upgradeValue = <T>(item: Item, raw: T): T | string[] =>
+  item.wasSingle && typeof raw === "string" ? [raw] : raw;
+
 /**
  * 選択肢を押したときの新しい selections。
  * ・1つだけ選ぶ項目：同じものをもう一度押すと取り消し
@@ -26,7 +30,8 @@ export function toggleChoice(sel: Selections, item: Item, value: string): Select
     return next;
   }
 
-  const current = Array.isArray(sel[item.id]) ? (sel[item.id] as string[]) : [];
+  const raw = upgradeValue(item, sel[item.id]);
+  const current = Array.isArray(raw) ? raw : [];
   const noneValues = item.choices.filter((c) => c.none).map((c) => c.value);
   let values: string[];
   if (current.includes(value)) {
@@ -48,7 +53,7 @@ export function toggleChoice(sel: Selections, item: Item, value: string): Select
 export function dropUnavailable(sel: Selections, items: Item[], family: string[]): Selections {
   const next: Selections = {};
   for (const item of items) {
-    const raw = sel[item.id];
+    const raw = upgradeValue(item, sel[item.id]);
     if (raw === undefined) continue;
     if (item.type === "text") {
       next[item.id] = raw;
