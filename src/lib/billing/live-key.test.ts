@@ -11,5 +11,5 @@ const SOURCE = readFileSync(new URL("./stripe.ts", import.meta.url), "utf8");
 test("stripe.ts：キーは必ず usableSecretKey() を通して使う（process.env.STRIPE_SECRET_KEY を直接使わない）", () => {
   const direct = SOURCE.match(/process\.env\.STRIPE_SECRET_KEY/g) ?? [];
   assert.equal(direct.length, 1, "既定値の1か所だけ");
-  assert.ok(SOURCE.includes('key.startsWith("sk_live_") && vercelEnv !== "production"'));
+  assert.ok(SOURCE.includes('/^(sk|rk)_live_/.test(key) && vercelEnv !== "production"'));
 });

@@ -111,7 +111,7 @@ export default function TermsPage() {
       <p className="mt-8">
         附則：2026年12月制定
         <br />
-        2026年12月19日 改定
+        2026年12月20日 改定
       </p>
     </>
   );

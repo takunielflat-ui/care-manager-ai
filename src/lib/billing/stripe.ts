@@ -15,7 +15,7 @@ import type { PlanInterval } from "./plans";
  * ===================================================================== */
 
 /**
- * 本番のキー（sk_live_）は、本番環境（VERCEL_ENV=production）でしか使わない。
+ * 本番のキー（sk_live_・権限を絞った rk_live_）は、本番環境（VERCEL_ENV=production）でしか使わない。
  * 確認用（Preview）や手元で本番のキーが入っていたら、キーがないものとして扱う（実際の課金を防ぐ）。
  */
 export function usableSecretKey(
@@ -23,7 +23,7 @@ export function usableSecretKey(
   vercelEnv: string | undefined = process.env.VERCEL_ENV,
 ): string | null {
   if (!key) return null;
-  if (key.startsWith("sk_live_") && vercelEnv !== "production") return null;
+  if (/^(sk|rk)_live_/.test(key) && vercelEnv !== "production") return null;
   return key;
 }
 
