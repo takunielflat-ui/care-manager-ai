@@ -1,7 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { getFeatures, redirectFor, setTrustedHeaders, type Feature } from "@/lib/access";
+import { getFeatures, loginReturnPath, redirectFor, setTrustedHeaders, type Feature } from "@/lib/access";
 
 const PUBLIC_PATHS = ["/login"];
 
@@ -55,12 +55,15 @@ export async function proxy(request: NextRequest) {
 
   if (!user && !isPublicPath) {
     // サイトの入口（トップ）に来た未ログインの人には紹介ページを見せる
-    const to = request.nextUrl.pathname === "/" ? "/lp/assessment" : "/login";
-    return NextResponse.redirect(new URL(to, request.url));
+    const { pathname } = request.nextUrl;
+    const url = new URL(pathname === "/" ? "/lp/assessment" : "/login", request.url);
+    // 申し込み・購入の案内から来た人は、ログインのあとその画面へ戻す
+    if (loginReturnPath(pathname) === pathname && pathname !== "/") url.searchParams.set("next", pathname);
+    return NextResponse.redirect(url);
   }
 
   if (user && isPublicPath) {
-    return NextResponse.redirect(new URL("/", request.url));
+    return NextResponse.redirect(new URL(loginReturnPath(request.nextUrl.searchParams.get("next")), request.url));
   }
 
   // 使える機能に合わない画面は、開ける画面へ回す（権限なし → 案内ページ、アセスメントの権限なし → 購入案内）

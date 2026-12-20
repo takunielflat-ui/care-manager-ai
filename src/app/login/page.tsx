@@ -1,6 +1,9 @@
+import { loginReturnPath } from "@/lib/access";
 import LoginForm from "./_components/login-form";
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string | string[] }> }) {
+  const returnTo = loginReturnPath((await searchParams).next);
+
   return (
     <div className="flex flex-1 flex-col bg-zinc-50 dark:bg-black">
       <header className="border-b border-zinc-200 bg-white px-4 py-4 dark:border-zinc-800 dark:bg-zinc-950">
@@ -15,7 +18,7 @@ export default function LoginPage() {
       </header>
 
       <main className="mx-auto w-full max-w-xl flex-1 px-4 py-6">
-        <LoginForm />
+        <LoginForm returnTo={returnTo} />
       </main>
     </div>
   );

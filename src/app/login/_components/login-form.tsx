@@ -17,7 +17,7 @@ const RESEND_COOLDOWN_SECONDS = 60;
 
 type Step = "email" | "code";
 
-export default function LoginForm() {
+export default function LoginForm({ returnTo }: { returnTo: string }) {
   const router = useRouter();
   const supabase = createClient();
 
@@ -84,7 +84,7 @@ export default function LoginForm() {
       return;
     }
 
-    router.replace("/");
+    router.replace(returnTo);
     router.refresh();
   }
 

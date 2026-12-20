@@ -116,6 +116,14 @@ export const FIFTH_SHEET_GUIDE_PATH = "/guide/fifth-sheet";
 /** 申し込みのあとに戻ってくるページ（権限が付くまでの待ち合わせ） */
 export const BILLING_PATH = "/billing";
 
+/**
+ * ログインのあとに戻してよい画面（申し込み・購入の案内だけ）。それ以外の値はトップにする。
+ * 決まった2つとの完全一致だけを通すので、外のサイトへ飛ばすためには使えない。
+ */
+export function loginReturnPath(next: unknown): string {
+  return next === ASSESSMENT_GUIDE_PATH || next === FIFTH_SHEET_GUIDE_PATH ? next : "/";
+}
+
 const under = (pathname: string, base: string) => pathname === base || pathname.startsWith(`${base}/`);
 
 /**

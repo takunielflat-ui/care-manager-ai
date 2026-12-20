@@ -4,6 +4,7 @@ import Link from "next/link";
 import { FIFTH_SHEET_GUIDE_PATH } from "@/lib/access";
 import { PLANS, priceLabel, TRIAL_DAYS, type PlanInterval } from "@/lib/billing/plans";
 import { billingEnabled } from "@/lib/billing/stripe";
+import { DAILY_GENERATION_LIMIT, MONTHLY_GENERATION_LIMIT } from "@/lib/generation-limit";
 import PublicFooter from "../../_components/public-footer";
 
 const TITLE = "訪問のあと、スマホに話すだけ。支援経過の文章ができる。 | ケアマネAI";
@@ -69,7 +70,7 @@ const FAQS = [
   { q: "無料でも、カードの登録は必要ですか？", a: "必要です。お申し込みのときに登録していただきます。" },
   { q: "解約はどこからできますか？", a: "「設定」画面の「プランの管理」から、いつでもできます。解約後も、お支払い済みの期間の終わりまで使えます。返金や日割りはありません。" },
   { q: "申し込んだら、すぐに使えますか？", a: "はい。お申し込みが終わると、そのまま使い始められます。" },
-  { q: "1日に何回でも使えますか？", a: "文章の作成は、1日10回までです。" },
+  { q: "何回でも使えますか？", a: `文章の作成は、1日${DAILY_GENERATION_LIMIT}回、1か月${MONTHLY_GENERATION_LIMIT}回までです。作り直しも1回に数えます。` },
   { q: "どの介護ソフトで使えますか？", a: "文章をコピーして貼り付けるので、介護ソフトの種類を問いません。" },
   { q: "できた文章は、そのまま使えますか？", a: "AIが作る下書きです。間違いが入ることもあるので、必ずご自身で確認してからお使いください。" },
   { q: "アセスメント機能も使えますか？", a: "アセスメント機能は別の商品（買い切り）です。このプランには含まれません。" },
@@ -232,7 +233,7 @@ export default function FifthSheetLandingPage() {
             </p>
             <ApplyButton />
             <p className="text-sm">
-              メールアドレスでログインしたあと、「経過記録プランのご案内」を開くと、お申し込みに進めます。
+              メールアドレスでログインのあと、お申し込みの画面に進みます。
             </p>
           </div>
         </section>
