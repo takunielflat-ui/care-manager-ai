@@ -6,6 +6,7 @@ import { ASSESSMENT_PRICE_LABEL } from "@/lib/billing/assessment";
 import { priceLabel, TRIAL_DAYS } from "@/lib/billing/plans";
 import { assessmentSaleEnabled, billingEnabled } from "@/lib/billing/stripe";
 import PublicFooter from "../../_components/public-footer";
+import TrackedLink from "../_components/tracked-link";
 
 export const metadata: Metadata = {
   title: "訪問中に、選ぶだけ。アセスメントの文章ができる。 | ケアマネAI",
@@ -155,12 +156,13 @@ export default function AssessmentLandingPage() {
             </ul>
             {assessmentSaleEnabled() ? (
               <>
-                <Link
+                <TrackedLink
+                  event="assessmentBuy"
                   href={ASSESSMENT_GUIDE_PATH}
                   className="flex min-h-14 items-center justify-center rounded-xl bg-teal-700 px-4 text-lg font-bold text-white hover:bg-teal-800"
                 >
                   購入する
-                </Link>
+                </TrackedLink>
                 <p className="text-sm text-zinc-500 dark:text-zinc-400">
                   メールアドレスでログインのあと、ご購入の画面に進みます。お支払いのあと、すぐに使えます。
                 </p>
@@ -180,12 +182,13 @@ export default function AssessmentLandingPage() {
                 {priceLabel("month")}／{priceLabel("half_year")}／{priceLabel("year")}
               </p>
               <p>初めての方は、最初の{TRIAL_DAYS}日間は無料です（お一人様1回限り）。</p>
-              <Link
+              <TrackedLink
+                event="recordsTrial"
                 href={FIFTH_SHEET_GUIDE_PATH}
                 className="flex min-h-14 items-center justify-center rounded-xl border-2 border-teal-700 px-4 text-lg font-bold text-teal-700 dark:text-teal-400"
               >
                 {TRIAL_DAYS}日間無料で試す
-              </Link>
+              </TrackedLink>
               <p className="text-sm text-zinc-500 dark:text-zinc-400">ログインのあと、お申し込みの画面に進みます。</p>
               <Link href="/lp/keikakiroku" className="text-center text-teal-700 underline underline-offset-2 dark:text-teal-400">
                 使い方の動画と、文章の例を見る

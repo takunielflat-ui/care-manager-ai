@@ -1,7 +1,9 @@
 "use client";
 
+import { track } from "@vercel/analytics";
 import { useState } from "react";
 
+import { ANALYTICS_EVENTS } from "@/lib/analytics";
 import { PLANS, priceLabel, TRIAL_DAYS, type PlanInterval } from "@/lib/billing/plans";
 
 /**
@@ -29,6 +31,7 @@ export default function StartTrial({ trialEligible }: { trialEligible: boolean }
         setIsLoading(false);
         return;
       }
+      track(ANALYTICS_EVENTS.recordsCheckout);
       window.location.assign(data.url);
     } catch {
       setError("通信に失敗しました。電波の良いところで、もう一度お試しください。");
