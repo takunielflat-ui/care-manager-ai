@@ -185,6 +185,9 @@ export default function AssessmentLandingPage() {
                 {TRIAL_DAYS}日間無料で試す
               </Link>
               <p className="text-sm text-zinc-500 dark:text-zinc-400">ログインのあと、お申し込みの画面に進みます。</p>
+              <Link href="/lp/keikakiroku" className="text-center text-teal-700 underline underline-offset-2 dark:text-teal-400">
+                使い方の動画と、文章の例を見る
+              </Link>
             </div>
           </section>
         )}
