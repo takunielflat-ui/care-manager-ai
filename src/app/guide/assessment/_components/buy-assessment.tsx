@@ -1,6 +1,9 @@
 "use client";
 
+import { track } from "@vercel/analytics";
 import { useState } from "react";
+
+import { ANALYTICS_EVENTS } from "@/lib/analytics";
 
 /** アセスメント機能の購入ボタン。決済画面はサーバー側で作る（/api/billing/checkout-assessment） */
 export default function BuyAssessment() {
@@ -19,6 +22,7 @@ export default function BuyAssessment() {
         setIsLoading(false);
         return;
       }
+      track(ANALYTICS_EVENTS.assessmentCheckout);
       window.location.assign(data.url);
     } catch {
       setError("通信に失敗しました。電波の良いところで、もう一度お試しください。");

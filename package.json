@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --test src/lib/kaigo/master.test.ts src/lib/anonymize.test.ts src/lib/assessment/build.test.ts src/lib/assessment/selection.test.ts src/lib/assessment/payload.test.ts src/lib/access.test.ts src/lib/log.test.ts src/lib/retention.test.ts src/lib/drafts.test.ts src/lib/billing/billing.test.ts src/lib/billing/live-key.test.ts src/lib/billing/assessment.test.ts src/lib/generation-limit.test.ts",
+    "test": "node --test src/lib/kaigo/master.test.ts src/lib/anonymize.test.ts src/lib/assessment/build.test.ts src/lib/assessment/selection.test.ts src/lib/assessment/payload.test.ts src/lib/access.test.ts src/lib/log.test.ts src/lib/retention.test.ts src/lib/drafts.test.ts src/lib/billing/billing.test.ts src/lib/billing/live-key.test.ts src/lib/billing/assessment.test.ts src/lib/generation-limit.test.ts src/lib/analytics.test.ts",
     "screenshots": "node scripts/screenshots/capture.mjs",
     "screenshots:login": "node scripts/screenshots/capture.mjs --login"
   },
@@ -15,6 +15,7 @@
     "@anthropic-ai/sdk": "^0.115.0",
     "@supabase/ssr": "^0.12.4",
     "@supabase/supabase-js": "^2.111.0",
+    "@vercel/analytics": "^2.0.1",
     "next": "16.4.1",
     "react": "19.2.4",
     "react-dom": "19.2.4",

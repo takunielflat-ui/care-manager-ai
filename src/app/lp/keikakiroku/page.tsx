@@ -6,6 +6,7 @@ import { PLANS, priceLabel, TRIAL_DAYS, type PlanInterval } from "@/lib/billing/
 import { billingEnabled } from "@/lib/billing/stripe";
 import { DAILY_GENERATION_LIMIT, MONTHLY_GENERATION_LIMIT } from "@/lib/generation-limit";
 import PublicFooter from "../../_components/public-footer";
+import TrackedLink from "../_components/tracked-link";
 
 const TITLE = "訪問のあと、スマホに話すだけ。支援経過の文章ができる。 | ケアマネAI";
 const DESCRIPTION = `話し言葉のメモを、AIが支援経過（第5表）の文章に整えます。初めての方は${TRIAL_DAYS}日間無料です。`;
@@ -84,12 +85,13 @@ function ApplyButton() {
   if (!billingEnabled()) return <p className={CARD}>お申し込みの受付は準備中です。</p>;
   return (
     <div className="flex flex-col gap-2">
-      <Link
+      <TrackedLink
+        event="recordsTrial"
         href={FIFTH_SHEET_GUIDE_PATH}
         className="flex min-h-14 items-center justify-center rounded-xl bg-teal-700 px-4 text-lg font-bold text-white hover:bg-teal-800"
       >
         {TRIAL_DAYS}日間無料で試す
-      </Link>
+      </TrackedLink>
       <p className="text-center text-sm">
         初めての方が対象です。
         <br />
