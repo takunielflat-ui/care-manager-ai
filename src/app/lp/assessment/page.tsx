@@ -170,7 +170,7 @@ export default function AssessmentLandingPage() {
         </section>
 
         {billingEnabled() && (
-          <section className="flex flex-col gap-3">
+          <section id="keikakiroku" className="flex scroll-mt-4 flex-col gap-3">
             <h2 className={HEADING}>経過記録プラン（AIで支援経過を作成）</h2>
             <div className="flex flex-col gap-3 rounded-lg border border-zinc-300 bg-white px-4 py-4 dark:border-zinc-700 dark:bg-zinc-950">
               <p>訪問のメモから、支援経過（第5表）の文章をAIが作ります。</p>
