@@ -20,6 +20,7 @@ import {
   EMAIL_HEADER,
   FEATURES_HEADER,
   getFeatures,
+  loginReturnPath,
   NO_ACCESS_PATH,
   parseFeaturesHeader,
   redirectFor,
@@ -202,6 +203,14 @@ test("振り分け：権限ごとに、開けない画面は開ける画面へ�
   assert.equal(redirectFor("/assessment/new", none), ASSESSMENT_GUIDE_PATH);
   assert.equal(redirectFor(NO_ACCESS_PATH, none), null);
   assert.equal(redirectFor(ASSESSMENT_GUIDE_PATH, none), null);
+});
+
+test("ログインのあとに戻すのは、申し込み・購入の案内だけ。外のサイトや別の画面の指定はトップにする", () => {
+  assert.equal(loginReturnPath("/guide/assessment"), "/guide/assessment");
+  assert.equal(loginReturnPath("/guide/fifth-sheet"), "/guide/fifth-sheet");
+  for (const bad of ["https://evil.example", "//evil.example", "/guide/assessment/../x", "/guide/assessment?x=1", "/settings", "/login", "", null, undefined, ["/guide/assessment"]]) {
+    assert.equal(loginReturnPath(bad), "/", String(bad));
+  }
 });
 
 /* ---------- コードの約束ごと（見落とし防止） ---------- */

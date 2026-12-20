@@ -5,6 +5,7 @@ import Link from "next/link";
 import { EMAIL_HEADER } from "@/lib/access";
 import { priceLabel, TRIAL_DAYS } from "@/lib/billing/plans";
 import { billingEnabled } from "@/lib/billing/stripe";
+import { DAILY_GENERATION_LIMIT, MONTHLY_GENERATION_LIMIT } from "@/lib/generation-limit";
 import { logError } from "@/lib/log";
 import { CONTACT_EMAIL } from "@/lib/sales";
 import { createClient } from "@/lib/supabase/server";
@@ -55,6 +56,7 @@ export default async function FifthSheetGuidePage() {
               ? `初めての方は、最初の${TRIAL_DAYS}日間は無料です（お一人様1回限り）。無料期間中に解約すれば、料金はかかりません。`
               : "無料期間は、以前にご利用済みのためありません。"}
           </li>
+          <li>文章の作成は、1日{DAILY_GENERATION_LIMIT}回、1か月{MONTHLY_GENERATION_LIMIT}回までです（作り直しも1回に数えます）。</li>
           <li>解約は「設定」画面の「プランの管理」から、いつでもできます。</li>
           <li>AIに送る前に、名前などを記号に置き換えます。作った記録は30日で自動で消えます。</li>
         </ul>

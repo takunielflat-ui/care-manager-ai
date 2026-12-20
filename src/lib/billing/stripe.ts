@@ -40,6 +40,11 @@ export function billingEnabled(): boolean {
   return Boolean(usableSecretKey()) && Object.values(priceIds()).every(Boolean);
 }
 
+/** アセスメント（買い切り）を売れる状態か。価格IDは使わないので、キーだけで決まる */
+export function assessmentSaleEnabled(): boolean {
+  return Boolean(usableSecretKey());
+}
+
 let client: Stripe | null = null;
 
 export function getStripe(): Stripe {

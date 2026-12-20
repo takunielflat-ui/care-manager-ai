@@ -7,7 +7,7 @@ import { billingCustomerRow, entitlementChange, shouldApply, type SubscriptionLi
 /* =====================================================================
  *  Supabase の管理用キー（SUPABASE_SERVICE_ROLE_KEY）で書き込む処理。
  *  ★Stripe の Webhook（src/app/api/stripe/webhook/route.ts）からだけ使う。
- *  ★書き込むのは「権限の表（経過記録・入手元=subscription の行だけ）」と「顧客の対応表」の2つだけ。
+ *  ★書き込むのは「権限の表（経過記録・入手元=subscription と、アセスメント・入手元=purchase の行だけ）」と「顧客の対応表」の2つだけ。
  *    管理用キーのクライアント自体はこのファイルの外に出さない。
  *  "server-only" により、画面側のコードから読み込むとビルドが失敗する。
  *  環境変数名に NEXT_PUBLIC_ を付けないこと（付けると画面側に埋め込まれてしまう）。
@@ -68,4 +68,22 @@ export async function syncSubscription(
   if (upsertError) throw upsertError;
 
   return change.action === "grant" ? "granted" : "revoked";
+}
+
+/**
+ * アセスメント（買い切り）の代金を支払った人に、無期限の権限を付ける。
+ * 同じ知らせが2回届いても1行のまま。モニター等の行（source が purchase 以外）には触らない。
+ */
+export async function grantAssessmentPurchase(userId: string, sessionId: string): Promise<void> {
+  const { error } = await adminClient().from("user_entitlements").upsert(
+    {
+      user_id: userId,
+      feature: "assessment",
+      source: "purchase",
+      expires_at: null,
+      note: `Stripe ${sessionId}`,
+    },
+    { onConflict: "user_id,feature,source" },
+  );
+  if (error) throw error;
 }

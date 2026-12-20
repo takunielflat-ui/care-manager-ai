@@ -19,52 +19,35 @@ import {
 } from "@/lib/anonymize";
 import type { GenerationMode } from "@/lib/generationMode";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { generationLimitMessage, limitPeriodStarts } from "@/lib/generation-limit";
 import { logError } from "@/lib/log";
 
 const client = new Anthropic();
 
-// 無料モニター期間の使い込み対策。Anthropic APIを呼ぶ＝課金が発生するため、
-// 1ユーザーあたり1日の作成回数に上限を設ける。
-const DAILY_GENERATION_LIMIT = 10;
-
-/** 日本時間の「今日の0時」をUTCのISO文字列で返す（generation_logのcreated_at比較用） */
-function startOfTodayInJapan(): string {
-  const parts = new Intl.DateTimeFormat("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(new Date());
-  const get = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-  return `${get("year")}-${get("month")}-${get("day")}T00:00:00+09:00`;
-}
-
 /**
- * 本日の作成回数が上限に達していないか確認し、達していなければ今回の分を記録する。
+ * 今日・今月の作成回数が上限に達していないか確認し、達していなければ今回の分を記録する。
+ * Anthropic APIを呼ぶ＝課金が発生するため、1人あたりの回数に上限を設けている（src/lib/generation-limit.ts）。
  * 上限に達していれば、そのままクライアントへ返すエラーレスポンスを返す。
  */
 async function checkAndRecordGenerationLimit(
   supabase: SupabaseClient,
   userId: string,
 ): Promise<Response | null> {
-  const { count, error: countError } = await supabase
-    .from("generation_log")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .gte("created_at", startOfTodayInJapan());
-
-  if (countError) {
-    logError("Failed to count generation_log", countError);
+  const starts = limitPeriodStarts(new Date());
+  const countSince = async (since: string) => {
+    const { count, error } = await supabase
+      .from("generation_log")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .gte("created_at", since);
     // 集計に失敗しても生成自体は止めない（上限管理より機能提供を優先）
-  } else if ((count ?? 0) >= DAILY_GENERATION_LIMIT) {
-    return Response.json(
-      {
-        error: `本日の作成回数の上限（${DAILY_GENERATION_LIMIT}回）に達しました。日付が変わると再度ご利用いただけます。`,
-      },
-      { status: 429 },
-    );
-  }
+    if (error) logError("Failed to count generation_log", error);
+    return error ? null : count;
+  };
+  const [day, month] = await Promise.all([countSince(starts.day), countSince(starts.month)]);
+
+  const message = generationLimitMessage({ day, month });
+  if (message) return Response.json({ error: message }, { status: 429 });
 
   const { error: insertError } = await supabase.from("generation_log").insert({ user_id: userId });
   if (insertError) {

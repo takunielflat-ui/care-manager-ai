@@ -23,7 +23,7 @@ export default async function NoAccessPage() {
       <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 px-4 py-6 text-base leading-relaxed text-zinc-700 dark:text-zinc-300">
         <p>このメールアドレスには、まだ利用の登録がありません。</p>
         <p>
-          アセスメント機能をご購入いただいた方は、登録が済むまでお待ちください。購入時のメールアドレスと、上に表示されているアドレスが同じかもご確認ください。
+          アセスメント機能をご購入済みの方は、購入時のメールアドレスと、上に表示されているアドレスが同じかをご確認ください。
         </p>
         <Link
           href={ASSESSMENT_GUIDE_PATH}

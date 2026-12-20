@@ -233,6 +233,21 @@ test("DB：モニターの権限とサブスクの権限を、同じ人が別の
   await assert.rejects(db.exec(`insert into public.user_entitlements (user_id, feature, source) values ('${USER_A}', 'fifth_sheet', 'gift')`));
 });
 
+test("DB：モニターの人がアセスメントを購入 → 無期限の行が別に付く。同じ知らせが2回届いても1行", async () => {
+  const db = await setupDatabase();
+  await db.exec(`insert into public.user_entitlements (user_id, feature, source, expires_at) values ('${USER_A}', 'assessment', 'monitor', '2026-12-01T00:00:00Z')`);
+  const grant = () =>
+    db.exec(`insert into public.user_entitlements (user_id, feature, source, expires_at, note) values ('${USER_A}', 'assessment', 'purchase', null, 'Stripe cs_1')
+      on conflict (user_id, feature, source) do update set expires_at = excluded.expires_at, note = excluded.note`);
+  await grant();
+  await grant();
+  const rows = (await db.query<{ feature: string; source: string; expires_at: string | null }>(
+    `select feature, source, expires_at::text from public.user_entitlements where user_id = '${USER_A}' order by source`,
+  )).rows;
+  assert.deepEqual(rows.map((r) => r.source), ["monitor", "purchase"]);
+  assert.deepEqual([...activeFeatures(rows, NOW)], ["assessment"]);
+});
+
 test("DB：顧客の対応表は本人の行しか読めず、画面側からは書き込めない", async () => {
   const db = await setupDatabase();
   await db.exec(`
