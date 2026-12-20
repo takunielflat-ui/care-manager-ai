@@ -47,7 +47,7 @@ const PRICE_NOTES = [
 ];
 
 const FAQS = [
-  { q: "月額料金はかかりますか？", a: "かかりません。買い切りです。" },
+  { q: "アセスメントに月額料金はかかりますか？", a: "かかりません。買い切りです。" },
   { q: "どの介護ソフトで使えますか？", a: "文章をコピーして貼り付けるので、介護ソフトの種類を問いません。" },
   { q: "パソコンだけでも使えますか？", a: "使えます。スマホとパソコンのどちらでも、同じアカウントで使えます。" },
   { q: "購入後、すぐに使えますか？", a: "決済完了から24時間以内に使えるようにします。購入時のメールアドレスで、一度ログインしてお待ちください。" },
@@ -190,7 +190,7 @@ export default function AssessmentLandingPage() {
         )}
 
         <section className="flex flex-col gap-3">
-          <h2 className={HEADING}>よくある質問</h2>
+          <h2 className={HEADING}>よくある質問（アセスメント）</h2>
           <dl className="flex flex-col gap-3">
             {FAQS.map((faq) => (
               <div key={faq.q} className={CARD}>
