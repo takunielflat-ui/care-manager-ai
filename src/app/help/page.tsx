@@ -103,7 +103,7 @@ export default function HelpPage() {
               href="/settings"
               className="mx-1 text-teal-700 underline-offset-2 hover:underline dark:text-teal-400"
             >
-              辞書設定
+              設定（辞書・プラン）
             </Link>
             から個別に登録してください。登録した内容は自分のアカウントだけに使われます。
           </p>

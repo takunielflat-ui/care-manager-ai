@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import NoRealNames from "./no-real-names";
 import { VISIT_RECORD_DRAFT_KEY } from "@/lib/drafts";
 import type { GenerationMode } from "@/lib/generationMode";
 
@@ -364,6 +365,8 @@ export default function VisitRecordForm({
         </button>
       )}
 
+      <NoRealNames />
+
       <div className="flex flex-col gap-2">
         <label htmlFor="visit-date" className={LABEL_CLASS}>
           訪問日
@@ -397,7 +400,7 @@ export default function VisitRecordForm({
           className={FIELD_CLASS}
         />
         <p className="text-xs text-zinc-500 dark:text-zinc-400">
-          利用者・家族の実名や病院名は入れず、イニシャル等で入力してください。万一実名が入っても、AIへの送信時は自動で伏せ字にします（すべてを拾えるとは限りません）。
+          病院名も入れず、イニシャル等で入力してください。名前などはAIへの送信時に自動で伏せ字にしますが、すべてを拾えるとは限りません。
         </p>
       </div>
 

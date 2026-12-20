@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 
+import NoRealNames from "../../_components/no-real-names";
 import { buildAssessmentText, choicesFor, splitSections } from "@/lib/assessment/build";
 import { DISPLAY_NAME_MAX } from "@/lib/assessment/payload";
 import { dropUnavailable, toggleChoice } from "@/lib/assessment/selection";
@@ -347,6 +348,8 @@ export default function AssessmentForm({
           保存しました
         </div>
       )}
+
+      <NoRealNames />
 
       {/* ===== 利用者・実施日 ===== */}
       <section className="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">

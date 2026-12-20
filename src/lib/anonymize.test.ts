@@ -284,3 +284,22 @@ test("候補の検出は文章だけを見る（findNameCandidates 単体）", (
   assert.deepEqual(findNameCandidates("ヘルパーの佐藤とB様で相談"), ["佐藤"]);
   assert.deepEqual(findNameCandidates("ヘルパーの佐藤とB様で相談", ["佐藤"]), []);
 });
+
+test("副詞の「ちゃんと」を人名と間違えない", () => {
+  for (const note of [
+    "デイは週2回ちゃんと行けてて、お風呂が気持ちいいって言ってた",
+    "週二回ちゃんと通えている",
+    "1日3食ちゃんと食べている",
+    "薬ちゃんと飲めてる",
+    "毎日ちゃんと体操している",
+    "デイちゃんと行けてる",
+  ]) {
+    assert.equal(run("A様", note).note, note);
+  }
+});
+
+test("「ちゃんと」に見えても、名前のときは伏せる", () => {
+  assert.equal(run("伊藤様", "ハルちゃんと呼ばれている。").note, "B様と呼ばれている。");
+  assert.equal(run("伊藤様", "恵子ちゃんと出かけた。").note, "B様と出かけた。");
+  assert.equal(run("伊藤様", "週2回恵子ちゃんと出かけた。").note.includes("恵子"), false);
+});

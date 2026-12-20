@@ -17,7 +17,7 @@ insert into public.user_entitlements (user_id, feature, source, note)
 select id, 'assessment', 'purchase', 'Stripe 2026-11-xx'
 from auth.users
 where lower(email) = lower('buyer@example.com')
-on conflict (user_id, feature) do nothing
+on conflict (user_id, feature, source) do nothing
 returning *;
 
 
@@ -33,6 +33,6 @@ order by e.granted_at desc;
 --    書き換えるのは 'buyer@example.com' だけ。消した行が結果に出る。
 
 delete from public.user_entitlements
-where feature = 'assessment'
+where feature = 'assessment' and source = 'purchase'
   and user_id = (select id from auth.users where lower(email) = lower('buyer@example.com'))
 returning *;

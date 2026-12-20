@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { FIFTH_SHEET_GUIDE_PATH } from "@/lib/access";
+import { priceLabel, TRIAL_DAYS } from "@/lib/billing/plans";
+import { billingEnabled } from "@/lib/billing/stripe";
 import { PURCHASE_URL } from "@/lib/sales";
 import PublicFooter from "../../_components/public-footer";
 
@@ -165,6 +168,26 @@ export default function AssessmentLandingPage() {
             )}
           </div>
         </section>
+
+        {billingEnabled() && (
+          <section className="flex flex-col gap-3">
+            <h2 className={HEADING}>経過記録プラン（AIで支援経過を作成）</h2>
+            <div className="flex flex-col gap-3 rounded-lg border border-zinc-300 bg-white px-4 py-4 dark:border-zinc-700 dark:bg-zinc-950">
+              <p>訪問のメモから、支援経過（第5表）の文章をAIが作ります。</p>
+              <p className="font-bold text-zinc-900 dark:text-zinc-100">
+                {priceLabel("month")}／{priceLabel("half_year")}／{priceLabel("year")}
+              </p>
+              <p>初めての方は、最初の{TRIAL_DAYS}日間は無料です（お一人様1回限り）。</p>
+              <Link
+                href={FIFTH_SHEET_GUIDE_PATH}
+                className="flex min-h-14 items-center justify-center rounded-xl border-2 border-teal-700 px-4 text-lg font-bold text-teal-700 dark:text-teal-400"
+              >
+                {TRIAL_DAYS}日間無料で試す
+              </Link>
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">ログインのあと、お申し込みの画面に進みます。</p>
+            </div>
+          </section>
+        )}
 
         <section className="flex flex-col gap-3">
           <h2 className={HEADING}>よくある質問</h2>

@@ -130,6 +130,23 @@ const NON_PERSON_TAILS = new Set([
 ]);
 
 /**
+ * 「週2回ちゃんと」「薬ちゃんと」のように、名前ではなく副詞の「ちゃんと」の前に来る語。
+ * 「ハルちゃんと呼ばれている」のような本当の名前を漏らさないよう、
+ * 「ちゃんと」を一律に除外せず、ここにある語と「数字＋助数詞」だけを除外する。
+ */
+const WORDS_BEFORE_CHANTO =
+  /(?:毎日|毎回|毎朝|毎晩|毎週|毎月|毎食|今日|昨日|最近|今回|前回|普段|朝|昼|夜|薬|食事|水分|入浴|風呂|歯磨|体操|運動|通院|受診|自分|全部|デイ|デイサービス|リハビリ|トイレ|ショート|ショートステイ|ヘルパー|サービス)$/;
+const COUNTER_BEFORE_CHANTO = /^(?:回|日|食|時|分|時間|日間|週間|月|錠|包|種類|度|枚|本|杯|割)$/;
+
+function isAdverbChanto(name: string, honorific: string, before: string, after: string) {
+  if (honorific !== "ちゃん" || !after.startsWith("と")) return false;
+  if (WORDS_BEFORE_CHANTO.test(name)) return true;
+  return /[0-9０-９一二三四五六七八九十]$/.test(before)
+    ? COUNTER_BEFORE_CHANTO.test(name)
+    : /^[一二三四五六七八九十]+(?:回|日|食|錠|包)$/.test(name.replace(/^[週月]/, ""));
+}
+
+/**
  * 人名パターンにマッチした識別部分が、実際には人名でない場合は true。
  * 「訪問看護師さん」のように職種の前に別の漢字が付いて4文字を超える場合も、
  * 末尾が職種・続柄の語であれば人名ではないと判断する。
@@ -255,8 +272,9 @@ export function anonymizeForAI(
   }
 
   for (const rule of RULES) {
-    anonymizedNote = anonymizedNote.replace(rule.pattern, (match, name: string, typeWord: string) => {
+    anonymizedNote = anonymizedNote.replace(rule.pattern, (match, name: string, typeWord: string, offset: number, whole: string) => {
       if (rule.category === "person") {
+        if (isAdverbChanto(name, typeWord, whole.slice(0, offset), whole.slice(offset + match.length))) return match;
         if (isNonPersonName(name, typeWord)) return match;
         const prefix = leadingNonPersonWord(name);
         if (prefix) return prefix + resolvePerson(name.slice(prefix.length));
