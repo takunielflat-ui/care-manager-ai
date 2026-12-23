@@ -10,7 +10,7 @@ import TrackedLink from "../_components/tracked-link";
 
 export const metadata: Metadata = {
   title: "訪問中に、選ぶだけ。アセスメントの文章ができる。 | ケアマネAI",
-  description: "スマホでポチポチ選んで、事務所のPCでコピー。あとは介護ソフトに貼るだけ。現役の主任ケアマネが作ったアセスメント作成ツールです。",
+  description: "スマホでポチポチ選んで、事務所のPCでコピー。あとは介護ソフトに貼るだけ。現場のケアマネが自分用に作ったアセスメント作成ツールです。",
 };
 
 const PROBLEMS = [
@@ -24,6 +24,23 @@ const STEPS = [
   { title: "保存する", body: "選んだ内容から、短い文章が自動でできる" },
   { title: "事務所でコピー", body: "PCで一覧から開いて、介護ソフトに貼り付ける" },
 ];
+
+/** 架空の方の例。src/lib/assessment/build.ts で実際に作った文章（手を加えない）。便通はわざと選んでいない */
+const SAMPLE_SECTIONS = [
+  {
+    title: "移動",
+    text: "屋内は伝い歩き（家具・壁）で自立。屋外はシルバーカーで見守り。外出は週に数回。外出時は通所サービスの送迎・家族の送迎。最近、転びそうになることがある。",
+  },
+  {
+    title: "排泄",
+    text: "尿意・便意あり。日中・夜間ともトイレ。日中は布の下着を使用。夜間は尿とりパッドを使用。排泄動作は自立。尿失禁がときどきある。夜間のトイレは3回以上。【便通：未確認】トイレは洋式で手すりを使用。",
+  },
+  {
+    title: "入浴",
+    text: "通所サービスで週2回入浴。入浴動作は一部介助。浴槽の出入り・洗身（背中・足先）に介助。シャワーチェアを使用。入浴を希望する様子。",
+  },
+];
+const UNCONFIRMED = "【便通：未確認】";
 
 const FEATURES = [
   "基本動作・移動・食事・口腔・排泄・入浴・更衣・服薬・家事・認知の10項目",
@@ -59,6 +76,42 @@ const FAQS = [
 const HEADING = "text-lg font-bold text-zinc-900 dark:text-zinc-100";
 const CARD = "rounded-lg border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950";
 
+/** 購入ボタン。ページの上と料金欄の2か所に出す */
+function BuyButton() {
+  if (!assessmentSaleEnabled()) {
+    return <p className="text-center text-sm text-zinc-500 dark:text-zinc-400">ご購入の受付は準備中です。</p>;
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <TrackedLink
+        event="assessmentBuy"
+        href={ASSESSMENT_GUIDE_PATH}
+        className="flex min-h-14 items-center justify-center rounded-xl bg-teal-700 px-4 text-lg font-bold text-white hover:bg-teal-800"
+      >
+        購入する
+      </TrackedLink>
+      <p className="text-center text-sm text-zinc-500 dark:text-zinc-400">
+        {ASSESSMENT_PRICE_LABEL}
+        <br />
+        メールアドレスでログインのあと、ご購入の画面に進みます。お支払いのあと、すぐに使えます。
+      </p>
+    </div>
+  );
+}
+
+/** 見本の文章。未確認の部分だけ色を変えて見せる */
+function SampleText({ text }: { text: string }) {
+  const [before, after] = text.split(UNCONFIRMED);
+  if (after === undefined) return <p className="mt-1">{text}</p>;
+  return (
+    <p className="mt-1">
+      {before}
+      <mark className="rounded bg-amber-100 px-0.5 text-amber-900 dark:bg-amber-900 dark:text-amber-100">{UNCONFIRMED}</mark>
+      {after}
+    </p>
+  );
+}
+
 /** アセスメント機能の紹介ページ。ログインなしで見られる（proxy.ts） */
 export default function AssessmentLandingPage() {
   return (
@@ -83,6 +136,7 @@ export default function AssessmentLandingPage() {
             アセスメントの文章ができる。
           </h1>
           <p>スマホでポチポチ選んで、事務所のPCでコピー。あとは介護ソフトに貼るだけ。</p>
+          <BuyButton />
         </section>
 
         <section className="flex flex-col gap-3">
@@ -92,6 +146,23 @@ export default function AssessmentLandingPage() {
               <li key={text}>{text}</li>
             ))}
           </ul>
+        </section>
+
+        <section className="flex flex-col gap-3">
+          <h2 className={HEADING}>選ぶと、こんな文章になります</h2>
+          <div className="flex flex-col gap-3 rounded-lg border-2 border-teal-700 bg-white px-4 py-3 dark:border-teal-500 dark:bg-zinc-950">
+            {SAMPLE_SECTIONS.map((section) => (
+              <div key={section.title}>
+                <p className="font-bold text-teal-700 dark:text-teal-400">【{section.title}】</p>
+                <SampleText text={section.text} />
+              </div>
+            ))}
+          </div>
+          <p>
+            まだ聞いていない項目は、<span className="font-bold">{UNCONFIRMED}</span>
+            のように残ります。推測で埋めないので、次の訪問で何を聞けばいいかが分かります。
+          </p>
+          <p className="text-sm">架空の方の例です。文章は、このアプリで実際に作ったものです（10項目のうち3項目）。</p>
         </section>
 
         <section className="flex flex-col gap-3">
@@ -141,8 +212,8 @@ export default function AssessmentLandingPage() {
         </section>
 
         <section className="flex flex-col gap-3">
-          <h2 className={HEADING}>現役の主任ケアマネが作りました</h2>
-          <p>現場で「書く時間を減らしたい」と思って作った道具です。使う人の声を聞いて、選択肢を増やしていきます。</p>
+          <h2 className={HEADING}>自分が楽したくて作りました</h2>
+          <p>作ったのは、現場で働くケアマネです。「書く時間を減らしたい」と思って作りました。使う人の声を聞いて、選択肢を増やしていきます。</p>
         </section>
 
         <section className="flex flex-col gap-3">
@@ -154,22 +225,7 @@ export default function AssessmentLandingPage() {
                 <li key={text}>{text}</li>
               ))}
             </ul>
-            {assessmentSaleEnabled() ? (
-              <>
-                <TrackedLink
-                  event="assessmentBuy"
-                  href={ASSESSMENT_GUIDE_PATH}
-                  className="flex min-h-14 items-center justify-center rounded-xl bg-teal-700 px-4 text-lg font-bold text-white hover:bg-teal-800"
-                >
-                  購入する
-                </TrackedLink>
-                <p className="text-sm text-zinc-500 dark:text-zinc-400">
-                  メールアドレスでログインのあと、ご購入の画面に進みます。お支払いのあと、すぐに使えます。
-                </p>
-              </>
-            ) : (
-              <p className="text-center text-sm text-zinc-500 dark:text-zinc-400">ご購入の受付は準備中です。</p>
-            )}
+            <BuyButton />
           </div>
         </section>
 
