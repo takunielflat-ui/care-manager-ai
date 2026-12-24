@@ -23,7 +23,7 @@
  * ===================================================================== */
 
 /** 文章テンプレートの版。DB の template_version に保存する */
-export const TEMPLATE_VERSION = 2;
+export const TEMPLATE_VERSION = 3;
 
 /** 項目ID → 選んだ値（複数可の項目は配列、自由入力は文字列） */
 export type Selections = Record<string, string | string[]>;
@@ -433,7 +433,8 @@ export const ITEMS: Item[] = [
     section: "koku",
     type: "multi",
     optional: true,
-    sentence: (s) => `${s}との訴えあり。`,
+    // 「口の乾きの訴え」「噛みにくいとの訴え」（最後が「〜にくい」のときだけ「と」が要る）
+    sentence: (s) => `${s}${s.endsWith("い") ? "との" : "の"}訴えあり。`,
     choices: [c("口の乾き"), c("食べこぼし"), c("口臭"), c("噛みにくい"), c("飲み込みにくい")],
   },
 
