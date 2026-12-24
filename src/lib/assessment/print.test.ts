@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { buildPrintRows } from "./print.ts";
+import { SECTIONS } from "./templates.ts";
+
+const titles = SECTIONS.map((s) => s.title);
+
+test("印刷：何も選んでいなくても10項目が順番に並び、未確認の印は出ない", () => {
+  const rows = buildPrintRows({ selections: {}, family: [], notes: {} });
+  assert.deepEqual(rows.map((r) => r.title), titles);
+  assert.ok(rows.every((r) => r.body === "" && r.note === ""));
+});
+
+test("印刷：文章と備考を分けて返す。備考だけの項目も出る", () => {
+  const rows = buildPrintRows({
+    selections: { kihon_negaeri: "自立" },
+    family: [],
+    notes: { kihon: " 1行目\n\n2行目 ", ido: "段差あり" },
+  });
+  assert.deepEqual(rows[0], { title: "基本動作", body: "寝返りは自立。", note: "1行目\n2行目" });
+  assert.deepEqual(rows[1], { title: "移動", body: "", note: "段差あり" });
+});
+
+test("印刷：以前の版の文章はそのまま使い、未確認の印だけ外す", () => {
+  const rows = buildPrintRows({
+    selections: { kihon_negaeri: "自立" },
+    family: [],
+    notes: {},
+    oldText: "【基本動作】\n以前の文章である。【起き上がり：未確認】\n\n【昔の項目】\n残す内容",
+  });
+  assert.equal(rows[0].body, "以前の文章である。");
+  assert.deepEqual(rows.map((r) => r.title), [...titles, "昔の項目"]);
+  assert.equal(rows.at(-1)!.body, "残す内容");
+});

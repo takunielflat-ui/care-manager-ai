@@ -91,7 +91,13 @@ export default function AssessmentHelpPage() {
             <li>いらなくなったものは、開いて一番下の「🗑️ このアセスメントを削除」を押します。</li>
           </StepCard>
 
-          <StepCard step={6} title="困ったとき">
+          <StepCard step={6} title="印刷する・PDFにする">
+            <li>「🖨 印刷」を押すと、A4の紙に10項目と備考が並びます。選んでいない項目は空欄になります。</li>
+            <li>PDFにするときは、印刷の画面で「PDFとして保存」や共有を選びます（機種によって言葉が違います）。</li>
+            <li>スマホで印刷の画面が出ないときは、Safari や Chrome で開き直してお試しください。</li>
+          </StepCard>
+
+          <StepCard step={7} title="困ったとき">
             <li>「コピーできませんでした」と出たら、文章を長押しして選び、コピーしてください。</li>
             <li className="break-all">お問い合わせは、メール（{CONTACT_EMAIL}）でお願いします。</li>
           </StepCard>
