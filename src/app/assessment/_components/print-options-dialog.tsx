@@ -10,12 +10,17 @@ export default function PrintOptionsDialog({
   onClose,
   options,
   onChange,
+  printName,
+  onPrintNameChange,
   unsaved,
 }: {
   open: boolean;
   onClose: () => void;
   options: PrintOptions;
   onChange: (next: PrintOptions) => void;
+  /** 印刷用の氏名。保存も送信もしない（親の画面の state にだけ持つ） */
+  printName: string;
+  onPrintNameChange: (next: string) => void;
   /** 保存していない変更があるか */
   unsaved: boolean;
 }) {
@@ -53,6 +58,27 @@ export default function PrintOptionsDialog({
           </li>
         ))}
       </ul>
+      <div className="mt-2 flex flex-wrap items-baseline gap-x-2">
+        <label htmlFor="print-name" className="text-base font-bold">
+          印刷用の氏名
+        </label>
+        <span id="print-name-help" className="text-xs text-zinc-600 dark:text-zinc-400">
+          保存されません。印刷のときだけ使われます
+        </span>
+      </div>
+      {/* ブラウザの入力履歴に残さず、文章校正のサービスにも送らせないよう、autoComplete と spellCheck を切る */}
+      <input
+        id="print-name"
+        type="text"
+        value={printName}
+        onChange={(event) => onPrintNameChange(event.target.value)}
+        maxLength={50}
+        autoComplete="off"
+        spellCheck={false}
+        placeholder="空欄なら「利用者の表示名」を印刷"
+        aria-describedby="print-name-help"
+        className="mt-1.5 mb-3 min-h-12 w-full rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100"
+      />
       <p className="mt-1 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
         「未確認」の文字を外すと、選んでいない項目は空欄になります。選んだ設定は、この端末で次回も使います。
       </p>

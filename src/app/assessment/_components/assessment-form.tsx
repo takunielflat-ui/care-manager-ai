@@ -9,7 +9,7 @@ import PrintOptionsDialog from "./print-options-dialog";
 import PrintSheet from "./print-sheet";
 import { buildAssessmentText, choicesFor, splitSections } from "@/lib/assessment/build";
 import { DISPLAY_NAME_MAX } from "@/lib/assessment/payload";
-import { buildPrintRows } from "@/lib/assessment/print";
+import { buildPrintRows, nameForPrint } from "@/lib/assessment/print";
 import { DEFAULT_PRINT_OPTIONS, loadPrintOptions, savePrintOptions } from "@/lib/assessment/print-options";
 import { dropUnavailable, toggleChoice } from "@/lib/assessment/selection";
 import {
@@ -106,6 +106,8 @@ export default function AssessmentForm({
   );
   const [showPrintOptions, setShowPrintOptions] = useState(false);
   const [printOptions, setPrintOptions] = useState(DEFAULT_PRINT_OPTIONS);
+  // 紙にだけ載せる氏名。★実名が入るので、保存する内容（current）にも localStorage にも絶対に入れない
+  const [printName, setPrintName] = useState("");
 
   // この端末で前に選んだ「紙に載せるもの」を読む（ブラウザでしか読めないため、画面が出てから）
   useEffect(() => {
@@ -382,7 +384,7 @@ export default function AssessmentForm({
 
       {/* 印刷するのは今画面にある内容。まだ保存していない分の日付は今日とする */}
       <PrintSheet
-        displayName={displayName}
+        displayName={nameForPrint(printName, displayName)}
         assessedOn={assessedOn}
         createdOn={createdOn ?? todayInJapan()}
         updatedOn={isDirty || updatedOn === null ? todayInJapan() : updatedOn}
@@ -397,13 +399,15 @@ export default function AssessmentForm({
           setPrintOptions(next);
           savePrintOptions(next);
         }}
+        printName={printName}
+        onPrintNameChange={setPrintName}
         unsaved={isDirty}
       />
 
       {/* 保存済みのものを開いたら、すぐ印刷できるように一番上にも置く */}
       {assessmentId && <PrintButton onClick={() => setShowPrintOptions(true)} />}
 
-      <NoRealNames />
+      <NoRealNames exceptPrintName />
 
       {/* ===== 利用者・実施日 ===== */}
       <section className="flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950">
