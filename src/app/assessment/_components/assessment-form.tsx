@@ -5,10 +5,12 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 
 import NoRealNames from "../../_components/no-real-names";
+import PrintOptionsDialog from "./print-options-dialog";
 import PrintSheet from "./print-sheet";
 import { buildAssessmentText, choicesFor, splitSections } from "@/lib/assessment/build";
 import { DISPLAY_NAME_MAX } from "@/lib/assessment/payload";
 import { buildPrintRows } from "@/lib/assessment/print";
+import { DEFAULT_PRINT_OPTIONS, loadPrintOptions, savePrintOptions } from "@/lib/assessment/print-options";
 import { dropUnavailable, toggleChoice } from "@/lib/assessment/selection";
 import {
   ITEMS,
@@ -98,6 +100,14 @@ export default function AssessmentForm({
   const [showSavedToast, setShowSavedToast] = useState(false);
   const [createdOn, setCreatedOn] = useState(saved?.createdOn ?? null);
   const [updatedOn, setUpdatedOn] = useState(saved?.updatedOn ?? null);
+  const [showPrintOptions, setShowPrintOptions] = useState(false);
+  const [printOptions, setPrintOptions] = useState(DEFAULT_PRINT_OPTIONS);
+
+  // この端末で前に選んだ「紙に載せるもの」を読む（ブラウザでしか読めないため、画面が出てから）
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- localStorage はマウント後にしか読めない
+    setPrintOptions(loadPrintOptions());
+  }, []);
 
   const current: Snapshot = { displayName, assessedOn, family, selections, notes, includeUnconfirmed };
   const currentKey = snapshotKey(current);
@@ -372,10 +382,21 @@ export default function AssessmentForm({
         createdOn={createdOn ?? todayInJapan()}
         updatedOn={isDirty || updatedOn === null ? todayInJapan() : updatedOn}
         rows={printRows}
+        options={printOptions}
+      />
+      <PrintOptionsDialog
+        open={showPrintOptions}
+        onClose={() => setShowPrintOptions(false)}
+        options={printOptions}
+        onChange={(next) => {
+          setPrintOptions(next);
+          savePrintOptions(next);
+        }}
+        unsaved={isDirty}
       />
 
       {/* 保存済みのものを開いたら、すぐ印刷できるように一番上にも置く */}
-      {assessmentId && <PrintButton unsaved={isDirty} />}
+      {assessmentId && <PrintButton onClick={() => setShowPrintOptions(true)} />}
 
       <NoRealNames />
 
@@ -621,7 +642,7 @@ export default function AssessmentForm({
             {copyError}
           </p>
         )}
-        {result.text !== "" && <PrintButton unsaved={isDirty} />}
+        {result.text !== "" && <PrintButton onClick={() => setShowPrintOptions(true)} />}
       </section>
 
       {assessmentId && (
@@ -702,22 +723,15 @@ export default function AssessmentForm({
 }
 
 /** 印刷（スマホでは PDF として保存もここから）。印刷の画面はブラウザのものを使い、内容はどこにも送らない */
-function PrintButton({ unsaved }: { unsaved: boolean }) {
+function PrintButton({ onClick }: { onClick: () => void }) {
   return (
-    <div className="flex flex-col gap-1.5">
-      <button
-        type="button"
-        onClick={() => window.print()}
-        className="min-h-12 self-start rounded-lg border border-zinc-300 bg-white px-5 text-base font-bold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
-      >
-        🖨 印刷
-      </button>
-      {unsaved && (
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
-          まだ保存していない内容も、今の画面のとおりに印刷されます。
-        </p>
-      )}
-    </div>
+    <button
+      type="button"
+      onClick={onClick}
+      className="min-h-12 self-start rounded-lg border border-zinc-300 bg-white px-5 text-base font-bold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+    >
+      🖨 印刷
+    </button>
   );
 }
 

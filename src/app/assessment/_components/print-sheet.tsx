@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "rea
 import { createPortal, flushSync } from "react-dom";
 
 import { paginateRows, withHonorific, type PrintRow } from "@/lib/assessment/print";
+import type { PrintOptions } from "@/lib/assessment/print-options";
 
 const formatDate = (value: string) => {
   const [y, m, d] = value.split("-").map(Number);
@@ -33,6 +34,8 @@ type SheetProps = {
   createdOn: string;
   updatedOn: string;
   rows: PrintRow[];
+  /** 紙に載せるもの */
+  options: PrintOptions;
 };
 
 /**
@@ -131,13 +134,17 @@ function Sheet({ rows, ...head }: SheetProps) {
 
       <div ref={measureRef} className="ap-page ap-measure">
         <SheetHead {...head} />
-        <RowTable rows={rows} />
+        <RowTable rows={rows} options={head.options} />
       </div>
 
       {pages.map((page, i) => (
         <div key={i} className="ap-page ap-print">
           {i === 0 && <SheetHead {...head} />}
-          <RowTable rows={page.rows.map((r) => rows[r])} heights={page.rows.map((r) => heights[r] + page.extra)} />
+          <RowTable
+            rows={page.rows.map((r) => rows[r])}
+            options={head.options}
+            heights={page.rows.map((r) => heights[r] + page.extra)}
+          />
           <p className="ap-number">
             {i + 1}/{pages.length}
           </p>
@@ -147,29 +154,34 @@ function Sheet({ rows, ...head }: SheetProps) {
   );
 }
 
-function SheetHead({ displayName, assessedOn, createdOn, updatedOn }: Omit<SheetProps, "rows">) {
+function SheetHead({ displayName, assessedOn, createdOn, updatedOn, options }: Omit<SheetProps, "rows">) {
+  const dates = [
+    { label: "実施日", value: assessedOn, show: options.assessedOn },
+    { label: "作成日", value: createdOn, show: options.createdOn },
+    { label: "更新日", value: updatedOn, show: options.updatedOn },
+  ].filter((d) => d.show);
   return (
     <div data-head className="ap-head">
       <h1>{PRINT_TITLE}</h1>
       <table>
         <colgroup>
-          <col style={{ width: "31%" }} />
-          <col style={{ width: "23%" }} />
-          <col style={{ width: "23%" }} />
-          <col style={{ width: "23%" }} />
+          <col />
+          {dates.map((d) => (
+            <col key={d.label} style={{ width: "23%" }} />
+          ))}
         </colgroup>
         <tbody>
           <tr>
             <th>利用者名</th>
-            <th>実施日</th>
-            <th>作成日</th>
-            <th>更新日</th>
+            {dates.map((d) => (
+              <th key={d.label}>{d.label}</th>
+            ))}
           </tr>
           <tr>
             <td style={{ fontWeight: 700 }}>{withHonorific(displayName)}</td>
-            <td>{formatDate(assessedOn)}</td>
-            <td>{formatDate(createdOn)}</td>
-            <td>{formatDate(updatedOn)}</td>
+            {dates.map((d) => (
+              <td key={d.label}>{formatDate(d.value)}</td>
+            ))}
           </tr>
         </tbody>
       </table>
@@ -177,7 +189,7 @@ function SheetHead({ displayName, assessedOn, createdOn, updatedOn }: Omit<Sheet
   );
 }
 
-function RowTable({ rows, heights }: { rows: PrintRow[]; heights?: number[] }) {
+function RowTable({ rows, options, heights }: { rows: PrintRow[]; options: PrintOptions; heights?: number[] }) {
   return (
     <table className="ap-rows">
       <tbody>
@@ -193,8 +205,12 @@ function RowTable({ rows, heights }: { rows: PrintRow[]; heights?: number[] }) {
               ))}
             </th>
             <td>
-              {row.body !== "" ? <p>{row.body}</p> : <p className="ap-none">未確認</p>}
-              {row.note !== "" && <p className="ap-note">備考：{row.note}</p>}
+              {row.body !== "" ? (
+                <p>{row.body}</p>
+              ) : (
+                <p className="ap-none">{options.unconfirmed ? "未確認" : "\u00a0"}</p>
+              )}
+              {options.notes && row.note !== "" && <p className="ap-note">備考：{row.note}</p>}
             </td>
           </tr>
         ))}

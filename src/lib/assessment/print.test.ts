@@ -50,3 +50,14 @@ test("印刷：入りきらない項目は丸ごと次のページへ送り、�
   assert.deepEqual(pages.map((p) => p.rows), [[0, 1], [2], [3], [4]]);
   assert.ok(pages.every((p) => p.extra >= 0));
 });
+
+test("印刷：以前の版の文章でも、最後に付いた備考を分ける", () => {
+  const [kihon, ido] = buildPrintRows({
+    selections: {},
+    family: [],
+    notes: { kihon: "段差あり", ido: "備考だけ" },
+    oldText: "【基本動作】\n以前の文章。\n段差あり\n\n【移動】\n備考だけ",
+  });
+  assert.deepEqual(kihon, { title: "基本動作", body: "以前の文章。", note: "段差あり" });
+  assert.deepEqual(ido, { title: "移動", body: "", note: "備考だけ" });
+});

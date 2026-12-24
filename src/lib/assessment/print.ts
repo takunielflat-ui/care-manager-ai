@@ -25,11 +25,14 @@ export function buildPrintRows({
   oldText?: string;
 }): PrintRow[] {
   if (oldText !== undefined) {
-    const saved = splitSections(oldText).map(({ title, body }) => ({
-      title,
-      body: body.replace(UNCONFIRMED_MARK, "").trim(),
-      note: "",
-    }));
+    const saved = splitSections(oldText).map(({ title, body }) => {
+      // 備考は保存した文章の最後に付いているので、分けて返す（備考だけ小さくしたり、外したりできるように）
+      const section = SECTIONS.find((s) => s.title === title);
+      const note = normalizeNote(section && notes[section.id]);
+      const hasNote = note !== "" && (body === note || body.endsWith(`\n${note}`));
+      const text = hasNote ? body.slice(0, body.length - note.length) : body;
+      return { title, body: text.replace(UNCONFIRMED_MARK, "").trim(), note: hasNote ? note : "" };
+    });
     const rows = SECTIONS.map((s) => saved.find((r) => r.title === s.title) ?? { title: s.title, body: "", note: "" });
     // 今の10項目にない見出しがあっても、書いてあった内容は落とさない
     return [...rows, ...saved.filter((r) => !rows.includes(r))];
