@@ -5,8 +5,10 @@ import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 
 import NoRealNames from "../../_components/no-real-names";
+import PrintSheet from "./print-sheet";
 import { buildAssessmentText, choicesFor, splitSections } from "@/lib/assessment/build";
 import { DISPLAY_NAME_MAX } from "@/lib/assessment/payload";
+import { buildPrintRows } from "@/lib/assessment/print";
 import { dropUnavailable, toggleChoice } from "@/lib/assessment/selection";
 import {
   ITEMS,
@@ -18,6 +20,7 @@ import {
   type SectionId,
   type Selections,
 } from "@/lib/assessment/templates";
+import { todayInJapan } from "@/lib/date";
 
 /** よく使う続柄。押すまでは何も登録しない */
 const FAMILY_CANDIDATES = ["長女", "長男", "次女", "次男", "妻", "夫", "嫁"];
@@ -40,6 +43,9 @@ export type SavedAssessment = {
   includeUnconfirmed: boolean;
   generatedText: string;
   templateVersion: number;
+  /** 作成日・更新日（日本時間の YYYY-MM-DD）。印刷に使う */
+  createdOn: string;
+  updatedOn: string;
 };
 
 type Snapshot = {
@@ -90,6 +96,8 @@ export default function AssessmentForm({
   const [saveError, setSaveError] = useState("");
   const [nameError, setNameError] = useState("");
   const [showSavedToast, setShowSavedToast] = useState(false);
+  const [createdOn, setCreatedOn] = useState(saved?.createdOn ?? null);
+  const [updatedOn, setUpdatedOn] = useState(saved?.updatedOn ?? null);
 
   const current: Snapshot = { displayName, assessedOn, family, selections, notes, includeUnconfirmed };
   const currentKey = snapshotKey(current);
@@ -105,6 +113,11 @@ export default function AssessmentForm({
   // 選び直したら、今の版で作り直す。
   const showOldText = saved !== undefined && saved.templateVersion !== TEMPLATE_VERSION && !isDirty;
   const result = showOldText ? { ...built, text: saved.generatedText } : built;
+
+  const printRows = useMemo(
+    () => buildPrintRows({ selections, family, notes, oldText: showOldText ? saved?.generatedText : undefined }),
+    [selections, family, notes, showOldText, saved?.generatedText],
+  );
 
   const unconfirmedBySection = useMemo(() => {
     const counts = new Map<SectionId, number>();
@@ -296,6 +309,9 @@ export default function AssessmentForm({
       }
       setSavedKey(currentKey);
       setShowSavedToast(true);
+      const today = todayInJapan();
+      setCreatedOn((prev) => prev ?? today);
+      setUpdatedOn(today);
       if (!assessmentId && typeof data?.id === "string") {
         // 新規作成のあとは編集画面のURLにする（そこから続けて上書き保存できる）
         setAssessmentId(data.id);
@@ -348,6 +364,18 @@ export default function AssessmentForm({
           保存しました
         </div>
       )}
+
+      {/* 印刷するのは今画面にある内容。まだ保存していない分の日付は今日とする */}
+      <PrintSheet
+        displayName={displayName}
+        assessedOn={assessedOn}
+        createdOn={createdOn ?? todayInJapan()}
+        updatedOn={isDirty || updatedOn === null ? todayInJapan() : updatedOn}
+        rows={printRows}
+      />
+
+      {/* 保存済みのものを開いたら、すぐ印刷できるように一番上にも置く */}
+      {assessmentId && <PrintButton unsaved={isDirty} />}
 
       <NoRealNames />
 
@@ -593,6 +621,7 @@ export default function AssessmentForm({
             {copyError}
           </p>
         )}
+        {result.text !== "" && <PrintButton unsaved={isDirty} />}
       </section>
 
       {assessmentId && (
@@ -668,6 +697,26 @@ export default function AssessmentForm({
           {isSaving ? "保存中..." : assessmentId !== null && !isDirty ? "✓ 保存済み" : "💾 保存"}
         </button>
       </div>
+    </div>
+  );
+}
+
+/** 印刷（スマホでは PDF として保存もここから）。印刷の画面はブラウザのものを使い、内容はどこにも送らない */
+function PrintButton({ unsaved }: { unsaved: boolean }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <button
+        type="button"
+        onClick={() => window.print()}
+        className="min-h-12 self-start rounded-lg border border-zinc-300 bg-white px-5 text-base font-bold text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+      >
+        🖨 印刷
+      </button>
+      {unsaved && (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          まだ保存していない内容も、今の画面のとおりに印刷されます。
+        </p>
+      )}
     </div>
   );
 }
