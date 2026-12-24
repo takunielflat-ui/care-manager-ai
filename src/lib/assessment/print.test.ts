@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildPrintRows } from "./print.ts";
+import { buildPrintRows, paginateRows, withHonorific } from "./print.ts";
 import { SECTIONS } from "./templates.ts";
 
 const titles = SECTIONS.map((s) => s.title);
@@ -32,4 +32,21 @@ test("印刷：以前の版の文章はそのまま使い、未確認の印だ�
   assert.equal(rows[0].body, "以前の文章である。");
   assert.deepEqual(rows.map((r) => r.title), [...titles, "昔の項目"]);
   assert.equal(rows.at(-1)!.body, "残す内容");
+});
+
+test("印刷：敬称がなければ「様」を付ける", () => {
+  assert.equal(withHonorific("A様"), "A様");
+  assert.equal(withHonorific(" A "), "A　様");
+  assert.equal(withHonorific("Bさん"), "Bさん");
+});
+
+test("印刷：1ページに収まるときは、余りを各行に均等に足す（上限あり）", () => {
+  assert.deepEqual(paginateRows([10, 20], 50, 60, 100), [{ rows: [0, 1], extra: 10 }]);
+  assert.deepEqual(paginateRows([10, 20], 50, 60, 4), [{ rows: [0, 1], extra: 4 }]);
+});
+
+test("印刷：入りきらない項目は丸ごと次のページへ送り、抜けも重なりもない", () => {
+  const pages = paginateRows([30, 30, 30, 90, 10], 65, 80, 5);
+  assert.deepEqual(pages.map((p) => p.rows), [[0, 1], [2], [3], [4]]);
+  assert.ok(pages.every((p) => p.extra >= 0));
 });
