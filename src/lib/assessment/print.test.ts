@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { buildPrintRows, paginateRows, withHonorific } from "./print.ts";
+import { buildPrintRows, nameForPrint, paginateRows, withHonorific } from "./print.ts";
 import { SECTIONS } from "./templates.ts";
 
 const titles = SECTIONS.map((s) => s.title);
@@ -38,6 +38,12 @@ test("印刷：敬称がなければ「様」を付ける", () => {
   assert.equal(withHonorific("A様"), "A様");
   assert.equal(withHonorific(" A "), "A　様");
   assert.equal(withHonorific("Bさん"), "Bさん");
+});
+
+test("印刷：印刷用の氏名があればそれを、空欄なら保存している表示名を使う", () => {
+  assert.equal(nameForPrint(" 見本 花子 ", "A様"), "見本 花子");
+  assert.equal(nameForPrint("", "A様"), "A様");
+  assert.equal(nameForPrint(" 　", "A様"), "A様");
 });
 
 test("印刷：1ページに収まるときは、余りを各行に均等に足す（上限あり）", () => {

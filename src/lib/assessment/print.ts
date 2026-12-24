@@ -47,6 +47,11 @@ export function buildPrintRows({
   }));
 }
 
+/** 紙に載せる利用者名。印刷用の氏名が空欄（空白だけも含む）なら、保存している表示名を使う */
+export function nameForPrint(printName: string, displayName: string): string {
+  return printName.trim() || displayName;
+}
+
 /** 敬称が付いていなければ「様」を付ける（紙の利用者名の欄用）。空なら手書きできるよう「様」だけ残す */
 export function withHonorific(name: string): string {
   const n = name.trim();
