@@ -100,6 +100,10 @@ export default function AssessmentForm({
   const [showSavedToast, setShowSavedToast] = useState(false);
   const [createdOn, setCreatedOn] = useState(saved?.createdOn ?? null);
   const [updatedOn, setUpdatedOn] = useState(saved?.updatedOn ?? null);
+  /** 以前の版で保存した文章。一度保存し直したら、今の版の文章に置き換わるので null にする */
+  const [oldText, setOldText] = useState(
+    saved && saved.templateVersion !== TEMPLATE_VERSION ? saved.generatedText : null,
+  );
   const [showPrintOptions, setShowPrintOptions] = useState(false);
   const [printOptions, setPrintOptions] = useState(DEFAULT_PRINT_OPTIONS);
 
@@ -121,12 +125,12 @@ export default function AssessmentForm({
   );
   // 以前の版のテンプレートで保存したものは、何も変えていない間は保存した文章をそのまま見せる。
   // 選び直したら、今の版で作り直す。
-  const showOldText = saved !== undefined && saved.templateVersion !== TEMPLATE_VERSION && !isDirty;
-  const result = showOldText ? { ...built, text: saved.generatedText } : built;
+  const shownOldText = isDirty ? null : oldText;
+  const result = shownOldText !== null ? { ...built, text: shownOldText } : built;
 
   const printRows = useMemo(
-    () => buildPrintRows({ selections, family, notes, oldText: showOldText ? saved?.generatedText : undefined }),
-    [selections, family, notes, showOldText, saved?.generatedText],
+    () => buildPrintRows({ selections, family, notes, oldText: shownOldText ?? undefined }),
+    [selections, family, notes, shownOldText],
   );
 
   const unconfirmedBySection = useMemo(() => {
@@ -318,6 +322,7 @@ export default function AssessmentForm({
         return;
       }
       setSavedKey(currentKey);
+      setOldText(null);
       setShowSavedToast(true);
       const today = todayInJapan();
       setCreatedOn((prev) => prev ?? today);
@@ -594,9 +599,9 @@ export default function AssessmentForm({
           />
           未確認の項目も文に入れる
         </label>
-        {showOldText && (
+        {shownOldText !== null && (
           <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-3 text-[15px] leading-relaxed text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200">
-            この文章は、以前の文章ルール（版{saved.templateVersion}）で保存したものです。選び直すと、今のルールで作り直します。
+            この文章は、以前の文章ルール（版{saved?.templateVersion}）で保存したものです。選び直すと、今のルールで作り直します。
           </p>
         )}
         {/* 介護ソフトの欄ごとに貼り付けられるよう、セクションごとにコピーできる（見出しは含めない） */}
