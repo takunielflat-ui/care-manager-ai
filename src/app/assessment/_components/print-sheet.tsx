@@ -52,10 +52,11 @@ export default function PrintSheet(props: SheetProps) {
 }
 
 type Measured = { head: number; rows: number[] };
+const NOT_MEASURED: Measured = { head: 0, rows: [] };
 
 function Sheet({ rows, ...head }: SheetProps) {
   const measureRef = useRef<HTMLDivElement>(null);
-  const [measured, setMeasured] = useState<Measured>({ head: 0, rows: [] });
+  const [measured, setMeasured] = useState({ normal: NOT_MEASURED, compact: NOT_MEASURED });
 
   // 紙と同じ幅で見えない所に並べた表の高さを測り、ページに割り付ける。
   // 内容や文字の形（フォントの読み込み）が変わったら測り直し、印刷の直前にも測る。
@@ -63,10 +64,13 @@ function Sheet({ rows, ...head }: SheetProps) {
     const box = measureRef.current;
     if (!box) return;
     const measure = () => {
-      const next: Measured = {
-        head: box.querySelector("[data-head]")!.getBoundingClientRect().height,
-        rows: [...box.querySelectorAll("[data-row]")].map((tr) => tr.getBoundingClientRect().height),
-      };
+      const [normal, compact] = [...box.children].map(
+        (sheet): Measured => ({
+          head: sheet.querySelector("[data-head]")!.getBoundingClientRect().height,
+          rows: [...sheet.querySelectorAll("[data-row]")].map((tr) => tr.getBoundingClientRect().height),
+        }),
+      );
+      const next = { normal, compact };
       setMeasured((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     };
     const observer = new ResizeObserver(measure);
@@ -93,8 +97,16 @@ function Sheet({ rows, ...head }: SheetProps) {
     };
   }, []);
 
-  const heights = rows.map((_, i) => measured.rows[i] ?? 0);
-  const pages = paginateRows(heights, CAPACITY - measured.head, CAPACITY, MAX_EXTRA);
+  const layout = ({ head: headHeight, rows: measuredRows }: Measured) => {
+    const heights = rows.map((_, i) => measuredRows[i] ?? 0);
+    return { heights, pages: paginateRows(heights, CAPACITY - headHeight, CAPACITY, MAX_EXTRA) };
+  };
+  // 少しだけはみ出すときは、文字の大きさはそのままで余白と行の間隔を詰め、1枚に収める。
+  // 詰めても1枚に収まらないなら、読みやすいふつうの間隔で2ページ以上にする。
+  const normal = layout(measured.normal);
+  const compact = layout(measured.compact);
+  const isCompact = normal.pages.length > 1 && compact.pages.length === 1;
+  const { heights, pages } = isCompact ? compact : normal;
 
   return (
     <div className="assessment-print-sheet" aria-hidden="true">
@@ -119,6 +131,11 @@ function Sheet({ rows, ...head }: SheetProps) {
         .assessment-print-sheet .ap-rows td { padding: 2mm 3mm; white-space: pre-wrap; }
         .assessment-print-sheet .ap-rows tr { break-inside: avoid; }
         .assessment-print-sheet .ap-note { margin-top: 1mm; font-size: 9.5pt; line-height: 15pt; }
+        .assessment-print-sheet .ap-compact { line-height: 15pt; }
+        .assessment-print-sheet .ap-compact h1, .assessment-print-sheet .ap-compact .ap-head { padding-bottom: 3mm; }
+        .assessment-print-sheet .ap-compact .ap-rows th { padding-block: 1.2mm; }
+        .assessment-print-sheet .ap-compact .ap-rows td { padding-block: 1.2mm; }
+        .assessment-print-sheet .ap-compact .ap-note { margin-top: 0.5mm; line-height: 13.5pt; }
         .assessment-print-sheet .ap-none { color: #888; }
         .assessment-print-sheet .ap-number { margin-top: auto; padding-top: 3mm; text-align: center; font-size: 9.5pt; line-height: 6mm; }
         @media print {
@@ -132,13 +149,17 @@ function Sheet({ rows, ...head }: SheetProps) {
         }
       `}</style>
 
-      <div ref={measureRef} className="ap-page ap-measure">
-        <SheetHead {...head} />
-        <RowTable rows={rows} options={head.options} />
+      <div ref={measureRef} className="ap-measure">
+        {["ap-page", "ap-page ap-compact"].map((className) => (
+          <div key={className} className={className}>
+            <SheetHead {...head} />
+            <RowTable rows={rows} options={head.options} />
+          </div>
+        ))}
       </div>
 
       {pages.map((page, i) => (
-        <div key={i} className="ap-page ap-print">
+        <div key={i} className={`ap-page ap-print ${isCompact ? "ap-compact" : ""}`}>
           {i === 0 && <SheetHead {...head} />}
           <RowTable
             rows={page.rows.map((r) => rows[r])}

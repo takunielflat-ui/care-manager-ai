@@ -310,3 +310,10 @@ test("セクションごとに分ける：見出しを除いた本文を、介�
   assert.equal(splitSections(run({}).text).length, 10);
   assert.deepEqual(splitSections(""), []);
 });
+
+test("口腔の気になること：名詞で終わるときは「の訴え」、「〜にくい」で終わるときは「との訴え」", () => {
+  const text = (values: string[]) =>
+    buildAssessmentText({ selections: { koku_kininaru: values }, family: [], includeUnconfirmed: false }).text;
+  assert.equal(text(["口の乾き"]), "【口腔】\n口の乾きの訴えあり。");
+  assert.equal(text(["口の乾き", "噛みにくい"]), "【口腔】\n口の乾き・噛みにくいとの訴えあり。");
+});
