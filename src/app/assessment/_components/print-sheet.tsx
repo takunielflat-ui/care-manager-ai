@@ -1,9 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { createPortal } from "react-dom";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal, flushSync } from "react-dom";
 
-import type { PrintRow } from "@/lib/assessment/print";
+import { paginateRows, withHonorific, type PrintRow } from "@/lib/assessment/print";
 
 const formatDate = (value: string) => {
   const [y, m, d] = value.split("-").map(Number);
@@ -12,76 +12,193 @@ const formatDate = (value: string) => {
 
 const noSubscribe = () => () => {};
 
-/**
- * アセスメントの印刷用の紙面（A4縦）。画面には出さず、印刷のときだけこれだけを出す。
- * body の直下に置き、印刷中は他のもの（ヘッダー・入力欄・ボタン）をすべて隠すので、
- * 「印刷」ボタンからでも、ブラウザのメニューからの印刷でも同じ紙になる。
- * ★内容はブラウザの中だけで組み立てる。どこにも送らず、保存もしない。
- */
-export default function PrintSheet({
-  displayName,
-  assessedOn,
-  createdOn,
-  updatedOn,
-  rows,
-}: {
+const MM = 96 / 25.4;
+/** 用紙の余白（mm）。ブラウザが日付やURLを刷り込まないよう @page の余白は0にし、紙面の側で空ける */
+const TOP = 14;
+const SIDE = 15;
+/** 1ページ分の箱の高さ。A4（297mm）より少し低くし、はみ出して白紙が増えるのを防ぐ */
+const PAGE_HEIGHT = 285;
+const FOOTER = 9;
+/** 表に使える高さ。測った高さとの端数のずれを見込んで少し引く */
+const CAPACITY = (PAGE_HEIGHT - TOP - FOOTER - 2) * MM;
+/** 内容が少ないときに1行へ足す高さの上限 */
+const MAX_EXTRA = 14 * MM;
+
+const PRINT_TITLE = "アセスメントシート";
+
+type SheetProps = {
   displayName: string;
   /** 日付はどれも YYYY-MM-DD（日本時間） */
   assessedOn: string;
   createdOn: string;
   updatedOn: string;
   rows: PrintRow[];
-}) {
+};
+
+/**
+ * アセスメントの印刷用の紙面（A4縦）。画面には見えず、印刷のときだけこれだけを出す。
+ * body の直下に置き、印刷中は他のもの（ヘッダー・入力欄・ボタン）をすべて隠すので、
+ * 「印刷」ボタンからでも、ブラウザのメニューからの印刷でも同じ紙になる。
+ * ★内容はブラウザの中だけで組み立てる。どこにも送らず、保存もしない。
+ * ★お客さんの事業所の書類になるので、アプリ名やロゴは入れない。
+ */
+export default function PrintSheet(props: SheetProps) {
   // body の直下に出せるのはブラウザだけ（サーバーでは何も出さない）
   const inBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
-  if (!inBrowser) return null;
+  return inBrowser ? createPortal(<Sheet {...props} />, document.body) : null;
+}
 
-  return createPortal(
-    <div className="assessment-print-sheet">
+type Measured = { head: number; rows: number[] };
+
+function Sheet({ rows, ...head }: SheetProps) {
+  const measureRef = useRef<HTMLDivElement>(null);
+  const [measured, setMeasured] = useState<Measured>({ head: 0, rows: [] });
+
+  // 紙と同じ幅で見えない所に並べた表の高さを測り、ページに割り付ける。
+  // 内容や文字の形（フォントの読み込み）が変わったら測り直し、印刷の直前にも測る。
+  useEffect(() => {
+    const box = measureRef.current;
+    if (!box) return;
+    const measure = () => {
+      const next: Measured = {
+        head: box.querySelector("[data-head]")!.getBoundingClientRect().height,
+        rows: [...box.querySelectorAll("[data-row]")].map((tr) => tr.getBoundingClientRect().height),
+      };
+      setMeasured((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(box);
+
+    // PDF の初期ファイル名にアプリ名が入らないよう、印刷の間だけページの題名を変える
+    let title: string | null = null;
+    const onBeforePrint = () => {
+      flushSync(measure);
+      title ??= document.title;
+      document.title = PRINT_TITLE;
+    };
+    const onAfterPrint = () => {
+      if (title !== null) document.title = title;
+      title = null;
+    };
+    window.addEventListener("beforeprint", onBeforePrint);
+    window.addEventListener("afterprint", onAfterPrint);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("beforeprint", onBeforePrint);
+      window.removeEventListener("afterprint", onAfterPrint);
+      onAfterPrint();
+    };
+  }, []);
+
+  const heights = rows.map((_, i) => measured.rows[i] ?? 0);
+  const pages = paginateRows(heights, CAPACITY - measured.head, CAPACITY, MAX_EXTRA);
+
+  return (
+    <div className="assessment-print-sheet" aria-hidden="true">
       <style>{`
-        .assessment-print-sheet { display: none; }
+        .assessment-print-sheet {
+          position: absolute; top: 0; left: -10000px; width: 210mm; height: 0; overflow: hidden; visibility: hidden;
+          /* 薄い字や網掛けを、ブラウザが印刷時に濃くしたり消したりしないようにする */
+          -webkit-print-color-adjust: exact; print-color-adjust: exact;
+          color: #111; font-size: 11pt; line-height: 16.8pt;
+          font-family: "BIZ UDPGothic", "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic", "Meiryo", sans-serif;
+          -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+        }
+        .assessment-print-sheet .ap-page { box-sizing: border-box; width: 210mm; padding: ${TOP}mm ${SIDE}mm 0; }
+        .assessment-print-sheet h1 { margin: 0; padding-bottom: 5mm; text-align: center; font-size: 20pt; line-height: 26pt; font-weight: 700; letter-spacing: 0.12em; }
+        .assessment-print-sheet table { width: 100%; table-layout: fixed; border-collapse: collapse; border: 1.5pt solid #333; }
+        .assessment-print-sheet th, .assessment-print-sheet td { border: 0.75pt solid #555; vertical-align: middle; overflow-wrap: anywhere; }
+        .assessment-print-sheet th { background: #ececec; font-weight: 700; }
+        .assessment-print-sheet .ap-head { padding-bottom: 5mm; }
+        .assessment-print-sheet .ap-head th { padding: 0.8mm 2mm; font-size: 9.5pt; text-align: center; }
+        .assessment-print-sheet .ap-head td { height: 9mm; padding: 1mm 2mm; text-align: center; }
+        .assessment-print-sheet .ap-rows th { width: 42mm; padding: 2mm; text-align: left; word-break: keep-all; }
+        .assessment-print-sheet .ap-rows td { padding: 2mm 3mm; white-space: pre-wrap; }
+        .assessment-print-sheet .ap-rows tr { break-inside: avoid; }
+        .assessment-print-sheet .ap-note { margin-top: 1mm; font-size: 9.5pt; line-height: 15pt; }
+        .assessment-print-sheet .ap-none { color: #888; }
+        .assessment-print-sheet .ap-number { margin-top: auto; padding-top: 3mm; text-align: center; font-size: 9.5pt; line-height: 6mm; }
         @media print {
-          @page { size: A4 portrait; margin: 14mm; }
-          html, body { display: block !important; height: auto !important; min-height: 0 !important; background: #fff !important; }
+          @page { size: A4 portrait; margin: 0; }
+          html, body { display: block !important; height: auto !important; min-height: 0 !important; margin: 0 !important; background: #fff !important; }
           body > *:not(.assessment-print-sheet) { display: none !important; }
-          .assessment-print-sheet { display: block; color: #111; font-size: 10.5pt; line-height: 1.6; }
+          .assessment-print-sheet { position: static; height: auto; overflow: visible; visibility: visible; }
+          .assessment-print-sheet .ap-measure { display: none; }
+          .assessment-print-sheet .ap-print { display: flex; flex-direction: column; min-height: ${PAGE_HEIGHT}mm; }
+          .assessment-print-sheet .ap-print + .ap-print { break-before: page; }
         }
       `}</style>
 
-      <h1 className="text-[16pt] leading-tight font-bold">アセスメント</h1>
-      <div className="mt-[3mm] flex items-end justify-between gap-[6mm] border-b-2 border-[#111] pb-[2.5mm]">
-        <p className="min-w-[60mm] text-[13pt] leading-snug font-bold break-words">
-          <span className="mr-[3mm] text-[9.5pt] font-normal">利用者名</span>
-          {displayName}
-        </p>
-        <dl className="grid shrink-0 grid-cols-[auto_auto] gap-x-[3mm] text-[9.5pt] leading-snug">
-          <dt>実施日</dt>
-          <dd>{formatDate(assessedOn)}</dd>
-          <dt>作成日</dt>
-          <dd>{formatDate(createdOn)}</dd>
-          <dt>更新日</dt>
-          <dd>{formatDate(updatedOn)}</dd>
-        </dl>
+      <div ref={measureRef} className="ap-page ap-measure">
+        <SheetHead {...head} />
+        <RowTable rows={rows} />
       </div>
 
-      {rows.map((row) => (
-        // 1つの項目がページの境目で切れないようにする
-        <section key={row.title} className="break-inside-avoid border-b border-[#999] py-[2.5mm]">
-          <div className="flex gap-[4mm]">
-            <h2 className="w-[36mm] shrink-0 font-bold">{row.title}</h2>
-            <div className="min-w-0 flex-1 break-words whitespace-pre-wrap">
-              {row.body !== "" && <p>{row.body}</p>}
-              {row.note !== "" && (
-                <p className={row.body !== "" ? "mt-[1mm]" : ""}>
-                  <span className="font-bold">備考：</span>
-                  {row.note}
-                </p>
-              )}
-            </div>
-          </div>
-        </section>
+      {pages.map((page, i) => (
+        <div key={i} className="ap-page ap-print">
+          {i === 0 && <SheetHead {...head} />}
+          <RowTable rows={page.rows.map((r) => rows[r])} heights={page.rows.map((r) => heights[r] + page.extra)} />
+          <p className="ap-number">
+            {i + 1}/{pages.length}
+          </p>
+        </div>
       ))}
-    </div>,
-    document.body,
+    </div>
+  );
+}
+
+function SheetHead({ displayName, assessedOn, createdOn, updatedOn }: Omit<SheetProps, "rows">) {
+  return (
+    <div data-head className="ap-head">
+      <h1>{PRINT_TITLE}</h1>
+      <table>
+        <colgroup>
+          <col style={{ width: "31%" }} />
+          <col style={{ width: "23%" }} />
+          <col style={{ width: "23%" }} />
+          <col style={{ width: "23%" }} />
+        </colgroup>
+        <tbody>
+          <tr>
+            <th>利用者名</th>
+            <th>実施日</th>
+            <th>作成日</th>
+            <th>更新日</th>
+          </tr>
+          <tr>
+            <td style={{ fontWeight: 700 }}>{withHonorific(displayName)}</td>
+            <td>{formatDate(assessedOn)}</td>
+            <td>{formatDate(createdOn)}</td>
+            <td>{formatDate(updatedOn)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function RowTable({ rows, heights }: { rows: PrintRow[]; heights?: number[] }) {
+  return (
+    <table className="ap-rows">
+      <tbody>
+        {rows.map((row, i) => (
+          <tr key={row.title} data-row style={heights && { height: heights[i] }}>
+            <th>
+              {/* 長い項目名は「・」の後ろで改行する */}
+              {(row.title.match(/[^・]+・?/g) ?? [row.title]).map((part, n) => (
+                <Fragment key={n}>
+                  {n > 0 && <wbr />}
+                  {part}
+                </Fragment>
+              ))}
+            </th>
+            <td>
+              {row.body !== "" ? <p>{row.body}</p> : <p className="ap-none">未確認</p>}
+              {row.note !== "" && <p className="ap-note">備考：{row.note}</p>}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }

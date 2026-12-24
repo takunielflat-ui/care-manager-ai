@@ -2,8 +2,8 @@
  *  選択式アセスメント 印刷用の紙面に並べる内容
  * ---------------------------------------------------------------------
  *  10項目を必ず同じ順番で並べ、選択から作った文章と備考を分けて返す純粋関数。
- *  「未確認」の印は紙に出さない（画面の「未確認の項目も文に入れる」の設定にかかわらず）。
- *  何も選んでいない項目は、見出しだけの空欄になる。
+ *  項目の中の【〇〇：未確認】は紙に出さない（画面の「未確認の項目も文に入れる」の設定にかかわらず）。
+ *  何も選んでいない項目は body が空になり、紙面では「未確認」と薄く出す（print-sheet.tsx）。
  * ===================================================================== */
 import { buildAssessmentText, normalizeNote, splitSections } from "./build.ts";
 import { SECTIONS, type Notes, type Selections } from "./templates.ts";
@@ -42,4 +42,36 @@ export function buildPrintRows({
     body: bodies.get(s.title) ?? "",
     note: normalizeNote(notes[s.id]),
   }));
+}
+
+/** 敬称が付いていなければ「様」を付ける（紙の利用者名の欄用）。空なら手書きできるよう「様」だけ残す */
+export function withHonorific(name: string): string {
+  const n = name.trim();
+  return /(様|さま|さん|氏|殿)$/.test(n) ? n : `${n}　様`;
+}
+
+/** 1ページに入れる行の番号と、余白を埋めるために各行へ足す高さ */
+export type PrintPage = { rows: number[]; extra: number };
+
+/**
+ * 行の高さをもとに、項目の途中で切れないようページに割り付ける。
+ * 余った高さは行に均等に足す（maxExtra まで。項目が少ない最後のページだけ間延びするのを防ぐ）。
+ * 高さの単位はそろっていれば何でもよい。
+ */
+export function paginateRows(heights: number[], first: number, rest: number, maxExtra: number): PrintPage[] {
+  const pages: { rows: number[]; used: number }[] = [{ rows: [], used: 0 }];
+  heights.forEach((height, i) => {
+    let page = pages[pages.length - 1];
+    const capacity = pages.length === 1 ? first : rest;
+    if (page.rows.length > 0 && page.used + height > capacity) {
+      page = { rows: [], used: 0 };
+      pages.push(page);
+    }
+    page.rows.push(i);
+    page.used += height;
+  });
+  return pages.map(({ rows, used }, p) => {
+    const spare = (p === 0 ? first : rest) - used;
+    return { rows, extra: rows.length === 0 ? 0 : Math.min(maxExtra, Math.max(0, spare / rows.length)) };
+  });
 }

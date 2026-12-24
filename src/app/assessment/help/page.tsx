@@ -92,7 +92,7 @@ export default function AssessmentHelpPage() {
           </StepCard>
 
           <StepCard step={6} title="印刷する・PDFにする">
-            <li>「🖨 印刷」を押すと、A4の紙に10項目と備考が並びます。選んでいない項目は空欄になります。</li>
+            <li>「🖨 印刷」を押すと、A4の紙に10項目と備考が並びます。何も選んでいない項目は「未確認」と印刷されます。</li>
             <li>PDFにするときは、印刷の画面で「PDFとして保存」や共有を選びます（機種によって言葉が違います）。</li>
             <li>スマホで印刷の画面が出ないときは、Safari や Chrome で開き直してお試しください。</li>
           </StepCard>
