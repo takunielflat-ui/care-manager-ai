@@ -5,6 +5,7 @@
  */
 const TRACKED_PATHS = new Set([
   "/lp/assessment",
+  "/lp/assessment/try",
   "/lp/keikakiroku",
   "/tools/tanni",
   "/login",
@@ -30,6 +31,10 @@ export function cleanAnalyticsEvent<T extends { url: string }>(event: T): T | nu
 
 /** ボタンが押された回数の名前。管理画面の「Events」にこのまま出る */
 export const ANALYTICS_EVENTS = {
+  assessmentTry: "アセスメント：紹介ページの体験ボタン",
+  // 「使われたか」だけを数える。何を選んだかは送らない
+  assessmentTryUsed: "アセスメント：体験版で選択肢を押した",
+  assessmentTryBuy: "アセスメント：体験版の購入ボタン",
   assessmentBuy: "アセスメント：紹介ページの購入ボタン",
   assessmentCheckout: "アセスメント：支払い画面へ進んだ",
   recordsTrial: "経過記録：紹介ページの無料で試すボタン",

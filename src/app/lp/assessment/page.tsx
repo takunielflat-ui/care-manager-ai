@@ -65,6 +65,7 @@ const PRICE_NOTES = [
 ];
 
 const FAQS = [
+  { q: "買う前に試せますか？", a: "はい。「移動」と「入浴」の2項目を、登録なしで試せる体験版があります。" },
   { q: "アセスメントに月額料金はかかりますか？", a: "かかりません。買い切りです。" },
   { q: "どの介護ソフトで使えますか？", a: "文章をコピーして貼り付けるので、介護ソフトの種類を問いません。" },
   { q: "パソコンだけでも使えますか？", a: "使えます。スマホとパソコンのどちらでも、同じアカウントで使えます。" },
@@ -76,7 +77,7 @@ const FAQS = [
 const HEADING = "text-lg font-bold text-zinc-900 dark:text-zinc-100";
 const CARD = "rounded-lg border border-zinc-200 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950";
 
-/** 購入ボタン。ページの上と料金欄の2か所に出す */
+/** 購入ボタン */
 function BuyButton() {
   if (!assessmentSaleEnabled()) {
     return <p className="text-center text-sm text-zinc-500 dark:text-zinc-400">ご購入の受付は準備中です。</p>;
@@ -95,6 +96,22 @@ function BuyButton() {
         <br />
         メールアドレスでログインのあと、ご購入の画面に進みます。お支払いのあと、すぐに使えます。
       </p>
+    </div>
+  );
+}
+
+/** 体験版へのボタン。購入より先に触ってもらうため、ページの上では購入ボタンより目立たせる */
+function TryButton() {
+  return (
+    <div className="flex flex-col gap-2">
+      <TrackedLink
+        event="assessmentTry"
+        href="/lp/assessment/try"
+        className="flex min-h-14 items-center justify-center rounded-xl bg-teal-700 px-4 text-lg font-bold text-white hover:bg-teal-800"
+      >
+        無料で試してみる
+      </TrackedLink>
+      <p className="text-center text-sm text-zinc-500 dark:text-zinc-400">登録なし・メールアドレスも不要です</p>
     </div>
   );
 }
@@ -136,7 +153,12 @@ export default function AssessmentLandingPage() {
             アセスメントの文章ができる。
           </h1>
           <p>スマホでポチポチ選んで、事務所のPCでコピー。あとは介護ソフトに貼るだけ。</p>
-          <BuyButton />
+          <TryButton />
+          <p className="text-center">
+            <Link href="#price" className="text-teal-700 underline underline-offset-2 dark:text-teal-400">
+              {ASSESSMENT_PRICE_LABEL}・購入はこちら
+            </Link>
+          </p>
         </section>
 
         <section className="flex flex-col gap-3">
@@ -163,6 +185,7 @@ export default function AssessmentLandingPage() {
             のように残ります。推測で埋めないので、次の訪問で何を聞けばいいかが分かります。
           </p>
           <p className="text-sm">架空の方の例です。文章は、このアプリで実際に作ったものです（10項目のうち3項目）。</p>
+          <TryButton />
         </section>
 
         <section className="flex flex-col gap-3">
@@ -216,7 +239,7 @@ export default function AssessmentLandingPage() {
           <p>作ったのは、現場で働くケアマネです。「書く時間を減らしたい」と思って作りました。使う人の声を聞いて、選択肢を増やしていきます。</p>
         </section>
 
-        <section className="flex flex-col gap-3">
+        <section id="price" className="flex scroll-mt-4 flex-col gap-3">
           <h2 className={HEADING}>料金</h2>
           <div className="flex flex-col gap-3 rounded-lg border-2 border-teal-700 bg-white px-4 py-4 dark:border-teal-500 dark:bg-zinc-950">
             <p className="text-xl font-bold text-zinc-900 dark:text-zinc-100">{ASSESSMENT_PRICE_LABEL}</p>

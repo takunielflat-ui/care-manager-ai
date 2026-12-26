@@ -20,6 +20,13 @@ test("数えるページも、URLの ? や # の後ろは送らない", () => {
   assert.deepEqual(event, { type: "pageview", url: `${SITE}/billing/thanks` });
 });
 
+test("体験版は数えるが、選んだ内容は送らない", () => {
+  assert.equal(isTrackedPath("/lp/assessment/try"), true);
+  const code = readFileSync(new URL("../app/lp/assessment/try/_components/try-form.tsx", import.meta.url), "utf8");
+  assert.deepEqual(code.match(/track\(.*\)/g), ["track(ANALYTICS_EVENTS.assessmentTryUsed)"]);
+  assert.ok(!/fetch\(|localStorage|sessionStorage/.test(code));
+});
+
 test("解析の部品は、送る前の確認を必ず通す", () => {
   const code = readFileSync(new URL("../app/_components/site-analytics.tsx", import.meta.url), "utf8");
   assert.ok(code.includes("isTrackedPath(pathname)") && code.includes("beforeSend={cleanAnalyticsEvent}"));
